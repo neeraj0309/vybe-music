@@ -1,1142 +1,299 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0912">
-<title>VYBE Music 5.2</title>
+<meta name="theme-color" content="#111312">
+<title>VYBE | Watch & Listen</title>
 <style>
-:root{
- --bg:#0b0912;--panel:#20182c;
- --purple:#bd91ff;--muted:#aaa2b7
-}
+:root{color-scheme:dark;--bg:#111312;--panel:#202422;--line:#3e4641;--ink:#f4f5ed;--muted:#b8c1b9;--lime:#d6ff57}
 *{box-sizing:border-box}
-body{
- margin:0;background:var(--bg);color:white;
- font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;
- padding-bottom:155px
-}
-button,input,select{font:inherit}
-button{border:0;color:inherit;cursor:pointer}
-header{
- padding:24px 20px;
- background:linear-gradient(145deg,#49237d,#0b0912)
-}
-.logo{font-size:29px;font-weight:900;letter-spacing:2px}
-.logo span{color:var(--purple)}
-small,.muted{color:var(--muted)}
-main{padding:0 18px;max-width:850px;margin:auto}
-h2{font-size:21px;margin:27px 0 14px}
-.hidden{display:none!important}
-.hero{
- margin-top:15px;padding:28px 23px;border-radius:24px;
- background:linear-gradient(125deg,#8241ed,#32194e)
-}
-.hero h1{font-size:30px;margin:12px 0}
-.hero p{line-height:1.5}
-.primary{
- background:#a66dff;border-radius:28px;
- padding:13px 22px;font-weight:700
-}
-.chips{display:flex;gap:9px;overflow-x:auto;padding:5px 0}
-.chips button,.pill{
- background:#32263f;border-radius:23px;
- padding:11px 15px;white-space:nowrap
-}
-.grid{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- gap:13px
-}
-.card{
- background:#1c1626;border-radius:18px;
- padding:11px;text-align:left;min-width:0
-}
-.art{
- aspect-ratio:1;border-radius:13px;
- display:grid;place-items:center;font-size:54px;
- background:linear-gradient(135deg,#8444d8,#ce579c)
-}
-.card:nth-child(even) .art{
- background:linear-gradient(135deg,#1c7285,#7141b5)
-}
-.card h3{
- font-size:15px;margin:10px 0 4px;
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis
-}
-.card p{font-size:12px;color:var(--muted);margin:0}
-.track{
- display:flex;align-items:center;gap:9px;
- padding:11px 0;border-bottom:1px solid #30283b
-}
-.cover{
- width:51px;height:51px;flex-shrink:0;
- border-radius:11px;background:linear-gradient(135deg,#7338b8,#b74b9b);
- display:grid;place-items:center;font-size:25px
-}
-.details{flex:1;min-width:0;cursor:pointer}
-.details b,.details small{
- display:block;white-space:nowrap;
- overflow:hidden;text-overflow:ellipsis
-}
-.details small{margin-top:5px;font-size:12px}
-.iconbtn{background:transparent;font-size:21px;padding:5px}
-.selected{color:#e0b9ff!important}
-.searchbox,select,.authinput{
- width:100%;background:#251e31;color:white;
- border:1px solid #4b3b60;border-radius:13px;
- padding:13px;font-size:16px
-}
-.filters{
- display:grid;grid-template-columns:1fr 1fr;
- gap:9px;margin:13px 0
-}
-.playlist{
- background:var(--panel);padding:15px;
- border-radius:14px;margin:10px 0
-}
-.playlisthead{
- display:flex;justify-content:space-between;
- align-items:center;gap:8px
-}
-.playlist h3{margin:0;font-size:16px}
-.playlist small{display:block;margin-top:5px}
-.empty{color:var(--muted);padding:12px 0}
-.notice{
- font-size:12px;line-height:1.6;
- color:#a49ab2;margin:30px 0
-}
-.mini{
- position:fixed;
- bottom:calc(68px + env(safe-area-inset-bottom));
- left:9px;right:9px;max-width:830px;margin:auto;
- background:#352447;border:1px solid #63477e;
- border-radius:15px;padding:9px 11px;z-index:10
-}
-.minirow{display:flex;align-items:center;gap:8px}
-.miniart{
- width:43px;height:43px;border-radius:9px;
- background:linear-gradient(130deg,#8645dd,#b34e98);
- display:grid;place-items:center;font-size:23px
-}
-.miniinfo{flex:1;min-width:0;cursor:pointer}
-.miniinfo b,.miniinfo small{
- display:block;overflow:hidden;
- text-overflow:ellipsis;white-space:nowrap
-}
-.miniinfo b{font-size:13px}
-.miniinfo small{font-size:11px;margin-top:4px}
-.minibtn{background:none;font-size:22px;padding:5px}
-.minibar{
- height:3px;background:#705786;
- border-radius:4px;margin-top:9px;overflow:hidden
-}
-.minifill{height:100%;background:#d6b0ff;width:0}
-nav{
- position:fixed;bottom:0;left:0;right:0;
- background:#17121f;z-index:11;
- display:flex;justify-content:space-around;
- padding:11px 0 calc(12px + env(safe-area-inset-bottom))
-}
-nav button{background:none;color:#aaa;font-size:11px}
-nav button.active{color:var(--purple)}
-nav span{display:block;font-size:23px;margin-bottom:4px}
-.nowplaying{
- position:fixed;inset:0;z-index:30;
- background:linear-gradient(165deg,#4b2775,#24182f 48%,#100d19);
- overflow-y:auto;
- padding:calc(20px + env(safe-area-inset-top)) 25px
- calc(25px + env(safe-area-inset-bottom))
-}
-.nowtop{
- display:flex;justify-content:space-between;align-items:center
-}
-.nowtop button{background:none;font-size:27px}
-.bigart{
- width:min(75vw,330px);aspect-ratio:1;
- border-radius:22px;margin:32px auto 26px;
- background:linear-gradient(135deg,#8845d5,#d35b9d);
- display:grid;place-items:center;font-size:115px
-}
-.songhead{display:flex;align-items:center;gap:12px}
-.songhead>div{flex:1;min-width:0}
-.songhead h2{margin:0 0 7px}
-.songhead p{margin:0;color:#c9bad5}
-.songhead button{background:none;font-size:30px}
-#progress{
- width:100%;accent-color:#d6adff;
- margin:28px 0 5px
-}
-.times{
- display:flex;justify-content:space-between;
- font-size:12px;color:#c8b8d6
-}
-.bigcontrols{
- display:flex;justify-content:space-between;
- align-items:center;margin:25px 0
-}
-.bigcontrols button{background:none;font-size:27px;padding:8px}
-.bigcontrols .mainplay{
- width:68px;height:68px;border-radius:50%;
- background:white;color:#2b1743;font-size:30px
-}
-.playerbottom{
- display:flex;justify-content:space-between;gap:10px
-}
-.playerbottom button{
- background:#ffffff16;border-radius:22px;
- padding:11px 14px;font-size:13px
-}
-.modal{
- position:fixed;inset:0;background:#000b;
- z-index:40;display:flex;align-items:flex-end
-}
-.sheet{
- width:100%;max-height:80vh;overflow-y:auto;
- background:#251b33;border-radius:25px 25px 0 0;
- padding:22px 18px calc(28px + env(safe-area-inset-bottom))
-}
-.sheet .close{float:right;background:none;font-size:25px}
-.sheet h2{margin:0 0 16px}
-.sheetitem{
- display:block;width:100%;text-align:left;
- padding:15px;background:#362744;
- border-radius:12px;margin:8px 0
-}
-.accountbtn{
- margin-top:16px;background:#ffffff20;
- border:1px solid #ffffff40;
- padding:10px 16px;border-radius:22px;font-size:13px
-}
-.authscreen{
- position:fixed;inset:0;z-index:50;
- background:linear-gradient(155deg,#49217c,#0b0912 60%);
- overflow-y:auto;padding:35px 24px;
- display:flex;align-items:center;justify-content:center
-}
-.authcard{width:100%;max-width:420px}
-.authcard h1{font-size:32px;margin:15px 0}
-.authcard p{color:#c6b9d2;line-height:1.6}
-.authinput{margin:8px 0}
-.authaction{width:100%;margin:15px 0}
-.authlink{
- background:none;color:#d5b4ff;
- text-decoration:underline;padding:9px
-}
-.autherror{color:#ffb6c4;font-size:13px;line-height:1.5}
-.authsuccess{color:#a5f0c3;font-size:13px;line-height:1.5}
-.accountpanel{
- background:#21182e;border-radius:18px;
- padding:20px;margin-top:20px
-}
-.accountpanel p{overflow-wrap:anywhere}
-@media(min-width:650px){
- .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main,header,nav{max-width:820px;margin:auto;padding:0 16px}
+header,nav,.row{display:flex;align-items:center;gap:10px}
+header{height:66px;justify-content:space-between}
+.brand{font-size:32px;font-weight:950;letter-spacing:-3px;font-style:italic}
+.brand b{color:var(--lime)}
+nav{overflow:auto;padding-bottom:12px}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:9px 14px;font-weight:700}
+nav button{flex:1;white-space:nowrap}
+button[aria-current="page"],.primary{background:var(--lime);border-color:var(--lime);color:#162000}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c3afff;outline-offset:2px}
+h1{font-size:clamp(32px,6vw,56px);line-height:1;letter-spacing:-.065em;margin:16px 0}
+p,small{color:var(--muted)}
+.row{flex-wrap:wrap}
+.hero,.box,article{border-radius:22px;padding:22px;background:var(--panel);margin:12px 0}
+.hero{background:linear-gradient(115deg,#d6ff57 0 59%,#c7aafb 59% 74%,#222a26 74% 79%,#e4d9ff 79%);color:#172010}
+.hero h1{max-width:60%;margin:5px 0}
+label{display:block;margin:16px 0 6px;font-weight:700}
+input,textarea,select{width:100%;background:#141715;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+input[type=checkbox]{width:auto}
+video{display:block;background:#090a09;width:100%;max-height:59dvh;border-radius:14px;object-fit:contain}
+article{scroll-snap-align:start;margin:0;padding:12px}
+article h2{font-size:18px;overflow-wrap:anywhere;margin:8px 0}
+#cards{display:grid;gap:12px;max-height:69dvh;overflow:auto;scroll-snap-type:y proximity}
+iframe{border:0;width:100%;height:calc(100dvh - 126px);background:var(--bg)}
+#notice{margin:6px 0;min-height:1em}
+@media(max-width:480px){nav{gap:5px}nav button{font-size:14px;padding:10px 6px}.box{padding:16px}}
 </style>
 </head>
 <body>
-
-<header>
-<div class="logo">VYBE<span> MUSIC</span></div>
-<small>Your music. Your mood. Your world.</small>
-<div>
-<button class="accountbtn" id="accountButton"
-onclick="openAccount()">👤 Account</button>
-</div>
-</header>
-
-<main>
-<section id="home">
-<div class="hero">
-<small>YOUR MUSIC UNIVERSE</small>
-<h1>Feel every beat.</h1>
-<p>Discover music made for every mood.</p>
-<button id="startListening" class="primary" onclick="playSong(0)">▶ Start Listening</button>
-</div>
-
-<h2>Explore your mood</h2>
-<div class="chips">
-<button onclick="filterMood('Chill')">🌙 Chill</button>
-<button onclick="filterMood('Energy')">⚡ Energy</button>
-<button onclick="filterMood('Dream')">✨ Dream</button>
-<button onclick="filterMood('All')">🎵 All Music</button>
-</div>
-
-<h2>Featured Tracks</h2>
-<div id="featured" class="grid"></div>
-<h2>Recently Played</h2>
-<div id="recent"></div>
-</section>
-
-<section id="search" class="hidden">
-<h2>Search Music</h2>
-<input class="searchbox" id="query" type="search"
-placeholder="Songs, artists, albums or genres..."
-oninput="renderSearch()">
-<h2>Results</h2>
-<div id="results"></div>
-</section>
-
-<section id="discover" class="hidden">
-<h2>Music Catalogue</h2>
-<p class="muted">Browse genres, artists and albums.</p>
-<div class="filters">
-<select id="genreFilter" onchange="renderCatalogue()"></select>
-<select id="artistFilter" onchange="renderCatalogue()"></select>
-</div>
-<div class="filters">
-<select id="albumFilter" onchange="renderCatalogue()"></select>
-<select id="rightsFilter" onchange="renderCatalogue()">
-<option value="All">All rights statuses</option>
-<option value="Demo only">Demo only</option>
-<option value="Cleared">Cleared</option>
-</select>
-</div>
-<p id="catalogueCount" class="muted"></p>
-<div id="allTracks"></div>
-<h2>Browse Artists</h2>
-<div id="artists" class="grid"></div>
-<h2>Browse Albums</h2>
-<div id="albums" class="grid"></div>
-</section>
-
-<section id="library" class="hidden">
-<h2>Your Library</h2>
-<p class="muted" id="libraryStatus">Your personal music library.</p>
-<button class="primary" onclick="createPlaylist()">＋ Create Playlist</button>
-<h2>My Playlists</h2>
-<div id="playlists"></div>
-<h2>Liked Songs</h2>
-<div id="likes"></div>
-</section>
-</main>
-
-<div id="miniPlayer" class="mini">
-<div class="minirow">
-<button class="miniart" id="miniArt" onclick="openNowPlaying()">♫</button>
-<div class="miniinfo" onclick="openNowPlaying()">
-<b id="miniTitle">Choose a song</b>
-<small id="miniArtist">VYBE Music</small>
-</div>
-<button class="minibtn" onclick="previous()">⏮</button>
-<button class="minibtn" id="miniPlay" onclick="togglePlay()">▶</button>
-<button class="minibtn" onclick="next()">⏭</button>
-</div>
-<div class="minibar" onclick="openNowPlaying()">
-<div class="minifill" id="miniFill"></div>
-</div>
-</div>
-
-<nav>
-<button class="active" onclick="showTab('home',this)">
-<span>⌂</span>Home</button>
-<button onclick="showTab('search',this)">
-<span>⌕</span>Search</button>
-<button onclick="showTab('discover',this)">
-<span>♫</span>Discover</button>
-<button onclick="showTab('library',this)">
-<span>♡</span>Library</button>
+<header><div class="brand">VY<b>BE</b></div><button id="account">My account</button></header>
+<nav aria-label="Main navigation">
+<button data-tab="feed" aria-current="page">For You</button>
+<button data-tab="hot">On Fire</button>
+<button data-tab="create">Studio</button>
+<button data-tab="music">Tunes</button>
 </nav>
-
-<div id="nowPlaying" class="nowplaying hidden">
-<div class="nowtop">
-<button onclick="closeNowPlaying()">⌄</button>
-<small>NOW PLAYING</small>
-<button onclick="choosePlaylist(current)">＋</button>
-</div>
-<div class="bigart" id="bigArt">♫</div>
-<div class="songhead">
-<div>
-<h2 id="fullTitle">Choose a song</h2>
-<p id="fullArtist">VYBE Music</p>
-</div>
-<button id="fullHeart" onclick="like(current)">♡</button>
-</div>
-<input id="progress" type="range" min="0" max="100"
-value="0" oninput="seek(this.value)">
-<div class="times">
-<span id="elapsed">0:00</span>
-<span id="duration">0:00</span>
-</div>
-<div class="bigcontrols">
-<button id="shuffleBtn" onclick="toggleShuffle()">⇄</button>
-<button onclick="previous()">⏮</button>
-<button class="mainplay" id="fullPlay" onclick="togglePlay()">▶</button>
-<button onclick="next()">⏭</button>
-<button id="repeatBtn" onclick="toggleRepeat()">↻</button>
-</div>
-<div class="playerbottom">
-<button onclick="choosePlaylist(current)">＋ Playlist</button>
-<button onclick="showLicence(current)">ⓘ Track Info</button>
-</div>
-<p class="muted" id="repeatLabel" style="text-align:center">Repeat off</p>
-</div>
-
-<div id="modal" class="modal hidden"
-onclick="if(event.target===this)closeModal()">
-<div class="sheet">
-<button class="close" onclick="closeModal()">✕</button>
-<div id="modalContent"></div>
-</div>
-</div>
-
-<div id="authScreen" class="authscreen hidden">
-<div class="authcard">
-<button class="authlink" onclick="closeAuth()">← Back to music</button>
-<div class="logo">VYBE<span> MUSIC</span></div>
-<h1 id="authHeading">Welcome back.</h1>
-<p id="authDescription">Sign in to access your music library.</p>
-<form id="authForm" onsubmit="submitAuth(event)">
-<input class="authinput" id="authEmail" type="email"
-placeholder="Email address" autocomplete="email" required>
-<input class="authinput" id="authPassword" type="password"
-placeholder="Password" minlength="6" autocomplete="current-password" required>
-<button class="primary authaction" id="authSubmit" type="submit">Sign In</button>
+<main>
+<p id="notice" role="status"></p>
+<section id="watch">
+<div class="hero"><h1 id="title">Fresh drops.</h1></div>
+<p id="summary"></p><div id="cards"></div>
+<button id="refresh">Refresh feed</button>
+</section>
+<section id="create" hidden>
+<h1>Drop Studio</h1>
+<p>Only approved clips appear in the invite-only feed. A reviewer checks the video, caption and soundtrack first.</p>
+<form id="composer" class="box">
+<label for="pick">Pick a clip</label>
+<input id="pick" type="file" accept="video/mp4,video/webm,video/quicktime">
+<label for="camera">Or shoot one on your phone</label>
+<input id="camera" type="file" accept="video/*" capture="environment">
+<p>Up to 60 seconds and 25 MB. MP4 works best across phones.</p>
+<video id="preview" controls playsinline hidden></video>
+<label for="track">Soundtrack · optional</label>
+<input id="track" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/aac,audio/ogg">
+<small>A soundtrack replaces the clip’s original audio during VYBE playback.</small>
+<label for="caption">Caption</label>
+<textarea id="caption" rows="2" maxlength="180" required placeholder="What’s the vibe?"></textarea>
+<div class="row"><label for="mood">Mood</label><button id="ai" type="button">✦ AI mood pick</button></div>
+<select id="mood"><option>Chill</option><option>Hype</option><option>Dreamy</option><option>Funny</option></select>
+<small id="aiNote" role="status">Optional. First use downloads a model to this browser.</small>
+<label><input id="rights" type="checkbox" required> I have permission to share this clip and soundtrack with pilot members.</label>
+<button class="primary" id="publish">Submit for review</button>
 </form>
-<p id="authMessage"></p>
-<div style="text-align:center">
-<button class="authlink" id="authSwitch" onclick="switchAuth()">Create an account</button>
-</div>
-</div>
-</div>
-
-<audio id="audio" preload="none"></audio>
-
-<script>
-const SUPABASE_URL='https://tatpzzyzegquynfgaxoc.supabase.co';
-const SUPABASE_KEY='sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O';
-
-let db=null;
-let connectionIssue='';
-const SUPABASE_SDK_URLS=[
- 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
- 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
-];
-
-function loadSdk(url){
- return new Promise((resolve,reject)=>{
-  const script=document.createElement('script');
-  script.src=url;
-  script.async=true;
-  script.onload=()=>window.supabase?.createClient?
-   resolve():reject(new Error('SDK unavailable'));
-  script.onerror=()=>reject(new Error('Could not load '+url));
-  document.head.appendChild(script);
- });
-}
-
-async function connectSupabase(){
- if(db)return true;
- for(const url of SUPABASE_SDK_URLS){
-  try{
-   if(!window.supabase?.createClient)await loadSdk(url);
-   db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
-    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-   });
-   connectionIssue='';
-   return true;
-  }catch(err){
-   connectionIssue=err.message;
-   console.warn('VYBE connection:',err);
-  }
- }
- connectionIssue='Unable to load the Supabase connection. Check your internet, disable content blockers or VPN temporarily, then reload.';
- return false;
-}
-
-function authFeedback(message,success=false){
- $('authMessage').className=success?'authsuccess':'autherror';
- $('authMessage').textContent=message;
-}
-
-const songs=[];
-
+</section>
+<section id="music" hidden><iframe id="player" title="VYBE music and account" src="./music.html"></iframe></section>
+</main>
+<script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
+const bucket=db.storage.from('vybe-media');
 const $=id=>document.getElementById(id);
-const audio=$('audio');
-const valid=i=>Number.isInteger(i)&&i>=0&&i<songs.length;
+const note=text=>{$('notice').textContent=text};
 
-function safeRead(key,fallback){
- try{
-  const v=JSON.parse(localStorage.getItem(key));
-  return v===null?fallback:v;
- }catch{return fallback}
+let tab='feed',request=0,videoFile=null,previewUrl='',soundUrl='',classifier=null;
+const attached=new Map();
+const observer=new IntersectionObserver(entries=>{
+ for(const entry of entries)if(!entry.isIntersecting)entry.target.pause();
+},{threshold:0.1});
+function stopClips(){
+ for(const video of document.querySelectorAll('main video'))video.pause();
 }
-
-function normalLikes(v){
- return Array.isArray(v)?[...new Set(v.filter(valid))]:[];
+function stopTunes(){
+ try{$('player').contentDocument?.querySelector('audio')?.pause()}catch{}
 }
-function normalRecent(v){
- return Array.isArray(v)?[...new Set(v.filter(valid))].slice(0,8):[];
+function bindSound(video,url){
+ attached.get(video)?.pause();
+ if(!url){attached.delete(video);video.muted=false;return}
+ const sound=new Audio(url);
+ sound.preload='none';
+ attached.set(video,sound);
+ video.muted=true;
 }
-function normalPlaylists(v){
- if(!Array.isArray(v))return [];
- return v.map(p=>typeof p==='string'?{name:p,tracks:[]}:p)
- .filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.tracks))
- .map(p=>({
-  name:p.name.slice(0,60),
-  tracks:[...new Set(p.tracks.filter(valid))]
- }));
-}
-
-let favourites=normalLikes(safeRead('vybeLikes',[]));
-let playlists=normalPlaylists(safeRead('vybePlaylists',[]));
-let recent=normalRecent(safeRead('vybeRecent',[]));
-
-let current=0,started=false,shuffle=false,repeat=0;
-let user=null,cloudReady=false,authMode='signin';
-let cloudTimer=null,cloudRevision=0,cloudSaving=false;
-let guestSnapshot=null;
-let authBusy=false;
-
-function snapshot(){
- return {
-  likes:[...favourites],
-  playlists:JSON.parse(JSON.stringify(playlists)),
-  recent:[...recent]
- };
-}
-
-function applyLibrary(data){
- favourites=normalLikes(data.likes);
- playlists=normalPlaylists(data.playlists);
- recent=normalRecent(data.recent);
- render();
-}
-
-function localSave(){
- localStorage.setItem('vybeLikes',JSON.stringify(favourites));
- localStorage.setItem('vybePlaylists',JSON.stringify(playlists));
- localStorage.setItem('vybeRecent',JSON.stringify(recent));
-}
-
-function save(){
- if(user){
-  if(!cloudReady)return;
-  cloudRevision++;
-  clearTimeout(cloudTimer);
-  cloudTimer=setTimeout(flushCloud,600);
- }else{
-  localSave();
- }
-}
-
-async function flushCloud(){
- if(!db||!user||!cloudReady||cloudSaving)return;
- cloudSaving=true;
- const owner=user.id;
- try{
-  while(user&&user.id===owner&&cloudReady){
-   const revision=cloudRevision;
-   const data=snapshot();
-   const {error}=await db.from('user_libraries').upsert({
-    user_id:owner,
-    likes:data.likes,
-    playlists:data.playlists,
-    recent:data.recent,
-    updated_at:new Date().toISOString()
-   },{onConflict:'user_id'});
-   if(error)throw error;
-   if(revision===cloudRevision){
-    $('libraryStatus').textContent='☁ Saved to your VYBE account';
-    break;
-   }
-  }
- }catch(e){
-  console.error(e);
-  $('libraryStatus').textContent='⚠ Cloud save failed. Please retry.';
- }finally{
-  cloudSaving=false;
- }
-}
-
-function esc(t){
- return String(t).replace(/[&<>"']/g,c=>({
-  '&':'&amp;','<':'&lt;','>':'&gt;',
-  '"':'&quot;',"'":'&#39;'
- })[c]);
-}
-
-function formatTime(s){
- if(!Number.isFinite(s))return '0:00';
- return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-}
-
-function syncPlayer(){
- const s=songs[current];
- $('miniTitle').textContent=started?s.title:'Choose a song';
- $('miniArtist').textContent=started?s.artist:'VYBE Music';
- $('miniArt').textContent=started?s.emoji:'♫';
- $('bigArt').textContent=started?s.emoji:'♫';
- $('fullTitle').textContent=started?s.title:'Choose a song';
- $('fullArtist').textContent=started?s.artist:'VYBE Music';
- $('fullHeart').textContent=favourites.includes(current)?'♥':'♡';
- $('fullHeart').classList.toggle('selected',favourites.includes(current));
- updateButton();
-}
-
-function playSong(i){
- if(!valid(i))return;
- current=i;
- started=true;
- audio.src=songs[i].url;
- recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
- save();
- $('progress').value=0;
- $('miniFill').style.width='0%';
- $('elapsed').textContent='0:00';
- $('duration').textContent='0:00';
- syncPlayer();
- render();
- audio.play().catch(()=>{
-  updateButton();
-  alert('Unable to play this track. Check your internet connection.');
+function wire(video){
+ video.addEventListener('play',()=>{
+  stopTunes();
+  document.querySelectorAll('main video').forEach(v=>{if(v!==video)v.pause()});
+ });
+ video.addEventListener('playing',()=>{
+  const sound=attached.get(video);
+  if(!sound)return;
+  video.muted=true;
+  if(Number.isFinite(sound.duration)&&video.currentTime>=sound.duration)return;
+  sound.currentTime=video.currentTime;
+  sound.play().catch(()=>{if(!video.paused)note('Soundtrack unavailable. Try play again.')});
+ });
+ for(const event of ['pause','waiting','ended','seeking'])
+  video.addEventListener(event,()=>attached.get(video)?.pause());
+ video.addEventListener('ratechange',()=>{
+  const s=attached.get(video);if(s)s.playbackRate=video.playbackRate;
+ });
+ video.addEventListener('volumechange',()=>{
+  const s=attached.get(video);if(s){s.volume=video.volume;video.muted=true}
  });
 }
-
-function togglePlay(){
- if(!started)return playSong(0);
- if(audio.paused){
-  audio.play().catch(()=>alert('Playback unavailable'));
- }else audio.pause();
-}
-
-function updateButton(){
- const symbol=audio.paused?'▶':'⏸';
- $('miniPlay').textContent=symbol;
- $('fullPlay').textContent=symbol;
-}
-
-function next(){
- if(shuffle&&songs.length>1){
-  let n;
-  do{n=Math.floor(Math.random()*songs.length)}
-  while(n===current);
-  playSong(n);
- }else playSong((current+1)%songs.length);
-}
-
-function previous(){
- if(audio.currentTime>3){audio.currentTime=0;return}
- playSong((current-1+songs.length)%songs.length);
-}
-
-function seek(v){
- if(Number.isFinite(audio.duration)&&audio.duration>0)
-  audio.currentTime=audio.duration*Number(v)/100;
-}
-
-function toggleShuffle(){
- shuffle=!shuffle;
- $('shuffleBtn').classList.toggle('selected',shuffle);
-}
-
-function toggleRepeat(){
- repeat=(repeat+1)%3;
- $('repeatLabel').textContent=['Repeat off','Repeat all','Repeat one'][repeat];
- $('repeatBtn').classList.toggle('selected',repeat!==0);
- $('repeatBtn').textContent=repeat===2?'↻₁':'↻';
-}
-
-audio.ontimeupdate=()=>{
- $('elapsed').textContent=formatTime(audio.currentTime);
- if(Number.isFinite(audio.duration)&&audio.duration>0){
-  const p=100*audio.currentTime/audio.duration;
-  $('progress').value=p;
-  $('miniFill').style.width=p+'%';
+function switchTab(next){
+ stopClips();request++;tab=next;note('');
+ $('watch').hidden=!['feed','hot'].includes(next);
+ $('create').hidden=next!=='create';
+ $('music').hidden=next!=='music';
+ for(const btn of document.querySelectorAll('nav button')){
+  if(btn.dataset.tab===next)btn.setAttribute('aria-current','page');
+  else btn.removeAttribute('aria-current');
  }
+ if(!$('watch').hidden)loadFeed();
+}
+document.querySelector('nav').onclick=e=>{
+ if(e.target.dataset.tab)switchTab(e.target.dataset.tab);
 };
-audio.onloadedmetadata=()=>{
- $('duration').textContent=formatTime(audio.duration);
+$('account').onclick=()=>{
+ switchTab('music');
+ const frame=$('player');
+ if(frame.contentWindow.openAccount)frame.contentWindow.openAccount();
+ else frame.addEventListener('load',()=>frame.contentWindow.openAccount?.(),{once:true});
 };
-audio.onplay=updateButton;
-audio.onpause=updateButton;
-audio.onended=()=>{
- if(repeat===2){
-  audio.currentTime=0;
-  audio.play().catch(updateButton);
- }else if(repeat===1||shuffle||current<songs.length-1){
-  next();
- }else updateButton();
+function clearCards(){
+ for(const v of $('cards').querySelectorAll('video')){
+  v.pause();observer.unobserve(v);attached.delete(v);
+ }
+ $('cards').replaceChildren();
+}
+function button(label,action){
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;return b;
+}
+function card(item){
+ const el=document.createElement('article');
+ const video=document.createElement('video');
+ video.controls=true;video.playsInline=true;video.preload='metadata';
+ video.src=item.videoUrl;wire(video);
+ if(item.sound)bindSound(video,item.soundUrl);
+ observer.observe(video);
+ const caption=document.createElement('h2');caption.textContent=item.caption;
+ const mood=document.createElement('small');mood.textContent=item.mood;
+ const actions=document.createElement('div');actions.className='row';
+ const heart=button('',async()=>{
+  const {data}=await db.auth.getSession();
+  if(!data.session){note('Open My account to sign in before liking a clip.');return}
+  heart.disabled=true;
+  try{
+   const table=db.from('vybe_hearts');
+   const {error}=item.liked?await table.delete().eq('clip',item.id).eq('fan',data.session.user.id):await table.insert({clip:item.id});
+   if(error)throw error;
+   item.hearts+=item.liked?-1:1;item.liked=!item.liked;draw();
+  }catch(e){note(e.message)}finally{heart.disabled=false}
+ });
+ function draw(){
+  heart.textContent=(item.liked?'♥ ':'♡ ')+item.hearts;
+  heart.setAttribute('aria-label',(item.liked?'Unlike':'Like')+' clip');
+  heart.setAttribute('aria-pressed',String(item.liked));
+ }
+ draw();actions.append(heart,mood);
+ if(item.mine)actions.append(button('Delete clip',async()=>{
+  if(!confirm('Delete your pilot clip?'))return;
+  const {error}=await db.from('vybe_clips').delete().eq('id',item.id);
+  if(error){note(error.message);return}
+  const removed=await bucket.remove([item.video,item.sound].filter(Boolean));
+  await loadFeed();
+  if(removed.error)note('Clip removed from feed. Media cleanup needs attention.');
+ }));
+ el.append(video,caption,actions);return el;
+}
+async function requireMember(){
+ const {data,error}=await db.auth.getSession();if(error)throw error;
+ if(!data.session)throw Error('Sign in through My account to open the pilot feed.');
+ const result=await db.from('vybe_pilot_members').select('user_id')
+  .eq('user_id',data.session.user.id).maybeSingle();
+ if(result.error)throw Error('Pilot setup unavailable. Check the project connection and setup.sql.');
+ if(!result.data)throw Error('This account is awaiting a pilot invitation.');
+ return data;
+}
+async function loadFeed(){
+ const seq=++request,hot=tab==='hot';
+ clearCards();
+ $('title').textContent=hot?'On fire.':'Fresh drops.';
+ $('summary').textContent=hot?'Most hearts on clips posted in the last 7 days.':'Latest approved clips. Swipe up for the next drop.';
+ try{
+ await requireMember();
+ const {data,error}=await db.rpc('vybe_feed',{hot});
+ if(seq!==request)return;
+ if(error){note('Feed unavailable. Check the connection and run setup.sql in Supabase.');return}
+ if(!data.length){$('summary').textContent=hot?'No trending clips this week yet.':'No approved clips yet. Studio submissions appear after review.';return}
+ const paths=data.flatMap(row=>[row.video,row.sound].filter(Boolean));
+ const signed=await bucket.createSignedUrls(paths,600);
+ if(signed.error)throw signed.error;
+ const urls=new Map(signed.data.map(item=>[item.path,item.signedUrl]));
+ if(seq!==request)return;
+ for(const row of data){
+  if(urls.get(row.video))$('cards').append(card({...row,videoUrl:urls.get(row.video),soundUrl:urls.get(row.sound)}));
+ }
+ }catch(e){if(seq===request){$('summary').textContent='Invite-only pilot';note(e.message)}}
+
+}
+$('refresh').onclick=()=>{note('');loadFeed()};
+wire($('preview'));
+function chooseVideo(input,other){
+ const f=input.files[0];if(!f)return;
+ other.value='';$('preview').pause();
+ URL.revokeObjectURL(previewUrl);
+ videoFile=f;previewUrl=URL.createObjectURL(f);
+ $('preview').src=previewUrl;$('preview').hidden=false;
+}
+$('pick').onchange=()=>chooseVideo($('pick'),$('camera'));
+$('camera').onchange=()=>chooseVideo($('camera'),$('pick'));
+$('track').onchange=()=>{
+ $('preview').pause();URL.revokeObjectURL(soundUrl);
+ const f=$('track').files[0];soundUrl=f?URL.createObjectURL(f):'';
+ bindSound($('preview'),soundUrl);
 };
-
-function openNowPlaying(){
- if(!started)playSong(0);
- syncPlayer();
- $('nowPlaying').classList.remove('hidden');
- document.body.style.overflow='hidden';
-}
-function closeNowPlaying(){
- $('nowPlaying').classList.add('hidden');
- document.body.style.overflow='';
-}
-
-function trackRow(s,i,add=true){
- return `<div class="track">
- <button class="cover" onclick="playSong(${i})">${s.emoji}</button>
- <div class="details" onclick="playSong(${i})">
- <b>${esc(s.title)}</b>
- <small>${esc(s.artist)} · ${esc(s.genre)}</small></div>
- <button class="iconbtn ${favourites.includes(i)?'selected':''}"
- onclick="like(${i})">${favourites.includes(i)?'♥':'♡'}</button>
- ${add?`<button class="iconbtn" onclick="choosePlaylist(${i})">＋</button>`:''}
- <button class="iconbtn" onclick="showLicence(${i})">ⓘ</button>
- </div>`;
-}
-
-function render(){
- $('startListening').hidden=!songs.length;
- $('miniPlayer').hidden=!songs.length;
- $('featured').innerHTML=songs.map((s,i)=>`
- <button class="card" onclick="playSong(${i})">
- <div class="art">${s.emoji}</div>
- <h3>${esc(s.title)}</h3>
- <p>${esc(s.artist)}</p></button>`).join('') ||
- '<p class="empty">No songs in the catalogue yet.</p>';
-
- $('recent').innerHTML=recent.length?
- recent.map(i=>trackRow(songs[i],i)).join(''):
- '<p class="empty">Play a song to see it here.</p>';
-
- $('likes').innerHTML=favourites.length?
- favourites.map(i=>trackRow(songs[i],i)).join(''):
- '<p class="empty">No liked songs yet.</p>';
-
- $('playlists').innerHTML=playlists.length?
- playlists.map((p,i)=>`
- <div class="playlist"><div class="playlisthead">
- <div><h3>🎵 ${esc(p.name)}</h3>
- <small>${p.tracks.length} songs</small></div>
- <button class="pill" onclick="openPlaylist(${i})">Open</button>
- </div></div>`).join(''):
- '<p class="empty">No playlists yet.</p>';
-
- renderSearch();
- renderCatalogue();
- syncPlayer();
-}
-
-function like(i){
- if(!valid(i))return;
- favourites=favourites.includes(i)?
- favourites.filter(x=>x!==i):[...favourites,i];
- save();
- render();
-}
-
-function renderSearch(){
- const q=$('query').value.toLowerCase().trim();
- const matches=songs.map((s,i)=>({s,i}))
- .filter(x=>[
-  x.s.title,x.s.artist,x.s.album,x.s.genre,x.s.mood
- ].join(' ').toLowerCase().includes(q));
- $('results').innerHTML=matches.length?
- matches.map(x=>trackRow(x.s,x.i)).join(''):
- '<p class="empty">No songs found.</p>';
-}
-
-function showTab(id,btn){
- document.querySelectorAll('main section').forEach(
-  x=>x.classList.add('hidden'));
- $(id).classList.remove('hidden');
- document.querySelectorAll('nav button').forEach(
-  x=>x.classList.remove('active'));
- if(btn)btn.classList.add('active');
- window.scrollTo(0,0);
-}
-
-function filterMood(m){
- showTab('discover',document.querySelectorAll('nav button')[2]);
- ['genreFilter','artistFilter','albumFilter','rightsFilter']
- .forEach(id=>$(id).value='All');
- renderCatalogue();
- const matches=songs.map((s,i)=>({s,i}))
- .filter(x=>m==='All'||x.s.mood===m);
- $('allTracks').innerHTML=matches.map(x=>trackRow(x.s,x.i)).join('')||
- '<p class="empty">No tracks for this mood.</p>';
- $('catalogueCount').textContent=m==='All'?'All tracks':m+' mood tracks';
-}
-
-function fillFilter(id,values,label){
- $(id).innerHTML=
- `<option value="All">All ${esc(label)}</option>`+
- [...new Set(values)].sort().map(v=>
- `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-}
-
-function initFilters(){
- fillFilter('genreFilter',songs.map(s=>s.genre),'genres');
- fillFilter('artistFilter',songs.map(s=>s.artist),'artists');
- fillFilter('albumFilter',songs.map(s=>s.album),'albums');
-}
-
-function renderCatalogue(){
- const g=$('genreFilter').value;
- const a=$('artistFilter').value;
- const al=$('albumFilter').value;
- const r=$('rightsFilter').value;
- const matches=songs.map((s,i)=>({s,i}))
- .filter(x=>
- (g==='All'||x.s.genre===g)&&
- (a==='All'||x.s.artist===a)&&
- (al==='All'||x.s.album===al)&&
- (r==='All'||x.s.rights===r));
-
- $('catalogueCount').textContent=matches.length+' tracks found';
- $('allTracks').innerHTML=matches.length?
- matches.map(x=>trackRow(x.s,x.i)).join(''):
- '<p class="empty">No matching tracks.</p>';
-
- const artists=[...new Set(songs.map(s=>s.artist))];
- $('artists').innerHTML=artists.map(a=>{
-  const i=songs.findIndex(s=>s.artist===a);
-  return `<button class="card" onclick="browseArtist(${i})">
-  <div class="art">🎤</div>
-  <h3>${esc(a)}</h3>
-  <p>${songs.filter(s=>s.artist===a).length} tracks</p>
-  </button>`;
- }).join('');
-
- const albums=[...new Set(songs.map(s=>s.album))];
- $('albums').innerHTML=albums.map(a=>{
-  const i=songs.findIndex(s=>s.album===a);
-  return `<button class="card" onclick="browseAlbum(${i})">
-  <div class="art">💿</div>
-  <h3>${esc(a)}</h3>
-  <p>${songs.filter(s=>s.album===a).length} tracks</p>
-  </button>`;
- }).join('');
-}
-
-function browseArtist(i){
- ['genreFilter','albumFilter','rightsFilter']
- .forEach(id=>$(id).value='All');
- $('artistFilter').value=songs[i].artist;
- renderCatalogue();
- window.scrollTo(0,0);
-}
-function browseAlbum(i){
- ['genreFilter','artistFilter','rightsFilter']
- .forEach(id=>$(id).value='All');
- $('albumFilter').value=songs[i].album;
- renderCatalogue();
- window.scrollTo(0,0);
-}
-
-function canEdit(){
- if(user&&!cloudReady){
-  alert('Please wait for your cloud library to load.');
-  return false;
- }
- return true;
-}
-
-function createPlaylist(){
- if(!canEdit())return;
- const name=prompt('Enter playlist name:');
- if(!name||!name.trim())return;
- playlists.push({name:name.trim().slice(0,60),tracks:[]});
- save();
- render();
-}
-
-function openModal(html){
- $('modalContent').innerHTML=html;
- $('modal').classList.remove('hidden');
-}
-function closeModal(){
- $('modal').classList.add('hidden');
-}
-
-function choosePlaylist(i){
- if(!valid(i)||!canEdit())return;
- if(!playlists.length){
-  if(confirm('Create a playlist first?')){
-   createPlaylist();
-   if(!playlists.length)return;
-  }else return;
- }
- openModal('<h2>Add to Playlist</h2>'+
- playlists.map((p,j)=>`
- <button class="sheetitem" onclick="addToPlaylist(${j},${i})">
- 🎵 ${esc(p.name)}</button>`).join(''));
-}
-
-function addToPlaylist(p,i){
- if(!playlists[p]||!valid(i)||!canEdit())return;
- if(!playlists[p].tracks.includes(i))
-  playlists[p].tracks.push(i);
- save();
- render();
- closeModal();
-}
-
-function removeFromPlaylist(p,i){
- if(!playlists[p]||!canEdit())return;
- playlists[p].tracks=playlists[p].tracks.filter(x=>x!==i);
- save();
- render();
- openPlaylist(p);
-}
-
-function deletePlaylist(p){
- if(!canEdit()||!confirm('Delete this playlist?'))return;
- playlists.splice(p,1);
- save();
- render();
- closeModal();
-}
-
-function openPlaylist(p){
- const list=playlists[p];
- if(!list)return;
- const tracks=list.tracks.filter(valid);
- openModal(`<h2>${esc(list.name)}</h2>
- <p class="muted">${tracks.length} songs</p>`+
- (tracks.length?tracks.map(i=>`
- <div class="track">
- <button class="cover" onclick="playSong(${i})">${songs[i].emoji}</button>
- <div class="details" onclick="playSong(${i})">
- <b>${esc(songs[i].title)}</b>
- <small>${esc(songs[i].artist)}</small></div>
- <button class="pill" onclick="removeFromPlaylist(${p},${i})">
- Remove</button></div>`).join(''):
- '<p class="empty">Add songs using ＋ in Discover.</p>')+
- `<p><button class="pill" onclick="deletePlaylist(${p})">
- Delete Playlist</button></p>`);
-}
-
-function showLicence(i){
- if(!valid(i))return;
- const s=songs[i];
- openModal(`<h2>Track &amp; Licence</h2>
- <p><b>${esc(s.title)}</b><br>
- <span class="muted">${esc(s.artist)}</span></p>
- <p style="line-height:1.8;font-size:13px">
- <b>Album:</b> ${esc(s.album)}<br>
- <b>Genre:</b> ${esc(s.genre)}<br>
- <b>Status:</b> ${esc(s.rights)}<br>
- <b>Licence:</b> ${esc(s.licence)}<br>
- <b>Credit:</b> ${esc(s.credit)}</p>
- ${s.source ? `<p><a style="color:#d6b0ff" href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">Original recording and artist credits ↗</a></p>` : '<p class="muted">Commercial streaming rights are not verified.</p>'}
- <a href="${esc(s.licenceUrl)}" target="_blank"
- rel="noopener noreferrer" style="color:#d6b0ff">
- ${s.source ? "View Creative Commons licence" : "View source information"} ↗</a>`);
-}
-
-/* VYBE ACCOUNT SYSTEM */
-
-function openAuth(mode='signin'){
- authMode=mode;
- $('authScreen').classList.remove('hidden');
- updateAuthScreen();
-}
-
-function closeAuth(){
- $('authScreen').classList.add('hidden');
- $('authMessage').textContent='';
-}
-
-function updateAuthScreen(){
- const signup=authMode==='signup';
- $('authHeading').textContent=signup?'Join the VYBE.':'Welcome back.';
- $('authDescription').textContent=signup?
- 'Create your personal music account.':
- 'Sign in to access your music library.';
- $('authSubmit').textContent=signup?'Create Account':'Sign In';
- $('authSwitch').textContent=signup?
- 'Already have an account? Sign In':
- 'New to VYBE? Create Account';
- $('authPassword').autocomplete=signup?'new-password':'current-password';
- $('authMessage').textContent='';
-}
-
-function switchAuth(){
- authMode=authMode==='signin'?'signup':'signin';
- updateAuthScreen();
-}
-
-async function submitAuth(e){
- e.preventDefault();
- if(authBusy)return;
- if(!db && !await connectSupabase()){
-  authFeedback(connectionIssue);
-  return;
- }
- const email=$('authEmail').value.trim();
- const password=$('authPassword').value;
- const signup=authMode==='signup';
- authBusy=true;
- $('authSubmit').disabled=true;
- $('authMessage').textContent='Please wait...';
+$('ai').onclick=async()=>{
+ const caption=$('caption').value.trim();
+ if(!caption){$('aiNote').textContent='Write a caption first.';return}
+ $('ai').disabled=true;$('aiNote').textContent='Loading the mood model…';
  try{
-  let result;
-  if(signup){
-   result=await db.auth.signUp({
-    email,password,
-    options:{emailRedirectTo:location.origin+location.pathname}
-   });
-  }else{
-   result=await db.auth.signInWithPassword({email,password});
-  }
-  if(result.error)throw result.error;
-  if(signup&&!result.data.session){
-   authFeedback('Account created. Check your email for the confirmation link, then return to VYBE and sign in.',true);
-  }else{
-   authFeedback('Signed in successfully.',true);
-   if(result.data.user)await activateUser(result.data.user);
-   closeAuth();
-  }
- }catch(err){
-  const message=err?.message||'Authentication failed.';
-  authFeedback(message==='Load failed'?'Network request failed. Check your Supabase project is running, your internet connection, and that the project URL is correct.':message);
- }finally{
-  authBusy=false;
-  $('authSubmit').disabled=false;
- }
-}
-
-async function activateUser(newUser){
- if(!db||!newUser)return;
- if(user&&user.id===newUser.id&&cloudReady)return;
- if(user&&user.id!==newUser.id)await deactivateUser();
-
- guestSnapshot=snapshot();
- user=newUser;
- cloudReady=false;
- $('accountButton').textContent='👤 My Account';
- $('libraryStatus').textContent='Loading your cloud library...';
-
+  const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+  env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
+  classifier??=await pipeline('zero-shot-classification','Xenova/mobilebert-uncased-mnli');
+  const result=await classifier(caption,['relaxed','energetic','dreamy','funny']);
+  const labels={relaxed:'Chill',energetic:'Hype',dreamy:'Dreamy',funny:'Funny'};
+  if($('caption').value.trim()===caption)$('mood').value=labels[result.labels[0]];
+  $('aiNote').textContent='Mood suggestion ready. You can change it.';
+ }catch{$('aiNote').textContent='AI unavailable here. Choose a mood manually.'}
+ finally{$('ai').disabled=false}
+};
+$('composer').onsubmit=async e=>{
+ e.preventDefault();const submit=$('publish');if(submit.disabled)return;
+ submit.disabled=true;
+ const uploaded=[];let insertStarted=false;
  try{
-  const {data,error}=await db.from('user_libraries')
-   .select('likes,playlists,recent')
-   .eq('user_id',newUser.id)
-   .maybeSingle();
-
-  if(error)throw error;
-  if(!user||user.id!==newUser.id)return;
-
-  if(data){
-   applyLibrary(data);
-   cloudReady=true;
-   $('libraryStatus').textContent='☁ Your cloud library';
-  }else{
-   const local=guestSnapshot;
-   const hasLocal=local.likes.length||local.playlists.length||local.recent.length;
-   let chosen={likes:[],playlists:[],recent:[]};
-   if(hasLocal&&confirm(
-    'Import your existing playlists, likes and recent songs into this account?'
-   )){
-    chosen=local;
-   }
-   const {error:writeError}=await db.from('user_libraries')
-    .insert({
-     user_id:newUser.id,
-     likes:chosen.likes,
-     playlists:chosen.playlists,
-     recent:chosen.recent
-    });
-   if(writeError)throw writeError;
-   applyLibrary(chosen);
-   cloudReady=true;
-   $('libraryStatus').textContent='☁ Your cloud library';
+  const data=await requireMember();
+  const seconds=$('preview').duration,audio=$('track').files[0];
+  if(!videoFile||!Number.isFinite(seconds)||seconds<=0||seconds>60.1)
+   throw Error('Choose a playable clip of 60 seconds or less.');
+  if([videoFile,audio].some(f=>f&&f.size>25*1024*1024))throw Error('Each file must be 25 MB or smaller.');
+  const caption=$('caption').value.trim(),mood=$('mood').value;
+  if(!caption)throw Error('Add a caption first.');
+  const id=crypto.randomUUID(),base=data.session.user.id+'/'+id+'/';
+  const video=base+'video',sound=audio?base+'sound':null;
+  note('Uploading your clip…');
+  for(const [path,file] of [[video,videoFile],[sound,audio]]){
+   if(!file)continue;
+   const {error}=await bucket.upload(path,file,{contentType:file.type});
+   if(error)throw error;uploaded.push(path);
   }
+  insertStarted=true;
+  const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound});
+  if(error){if(status>=400&&status<500)insertStarted=false;throw error}
+  $('composer').reset();$('preview').pause();$('preview').removeAttribute('src');$('preview').load();
+  bindSound($('preview'),'');$('preview').hidden=true;videoFile=null;
+  URL.revokeObjectURL(previewUrl);URL.revokeObjectURL(soundUrl);
+  switchTab('feed');note('Submitted for review. Your clip will appear after approval.');
  }catch(err){
-  console.error(err);
-  $('libraryStatus').textContent='⚠ Cloud loading failed';
-  alert('Could not load your cloud library: '+err.message);
+  if(uploaded.length&&!insertStarted)await bucket.remove(uploaded);
+  note(insertStarted?'Check the feed before retrying. '+err.message:err.message);
+ }finally{submit.disabled=false}
+};
+db.auth.onAuthStateChange((event)=>{
+ if(event==='SIGNED_OUT'||event==='SIGNED_IN'){
+  clearCards();request++;
+  if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
  }
-}
-
-async function deactivateUser(){
- clearTimeout(cloudTimer);
- if(cloudSaving){
-  await new Promise(resolve=>{
-   const check=()=>{
-    if(!cloudSaving)resolve();
-    else setTimeout(check,100);
-   };
-   check();
-  });
- }
- user=null;
- cloudReady=false;
- cloudRevision=0;
- if(guestSnapshot){
-  applyLibrary(guestSnapshot);
-  guestSnapshot=null;
- }
- $('accountButton').textContent='👤 Account';
- $('libraryStatus').textContent='Your library is saved on this device.';
-}
-
-function openAccount(){
- if(!user){
-  openAuth('signin');
-  return;
- }
- openModal(`<h2>👤 My VYBE Account</h2>
- <div class="accountpanel">
- <p><b>Signed in as</b><br>${esc(user.email||'VYBE User')}</p>
- <p class="muted">Your music library is linked to your account.</p>
- <button class="primary" onclick="retryCloudSave()">☁ Sync Library</button>
- <p><button class="pill" onclick="signOut()">Log Out</button></p>
- </div>`);
-}
-
-async function retryCloudSave(){
- if(!cloudReady)return alert('Cloud library is not ready.');
- cloudRevision++;
- await flushCloud();
- alert($('libraryStatus').textContent);
-}
-
-async function signOut(){
- if(!db)return;
- if(!confirm('Log out of your VYBE account?'))return;
- if(cloudReady){
-  cloudRevision++;
-  await flushCloud();
-  if($('libraryStatus').textContent.includes('failed')){
-   alert('Cloud sync failed. Please retry before logging out.');
-   return;
-  }
- }
- const {error}=await db.auth.signOut();
- if(error)return alert(error.message);
- await deactivateUser();
- closeModal();
-}
-
-async function initAuth(){
- $('libraryStatus').textContent='Connecting to VYBE cloud...';
- if(!await connectSupabase()){
-  $('libraryStatus').textContent='Local library mode. '+connectionIssue;
-  return;
- }
- try{
-  const {data,error}=await db.auth.getUser();
-  if(error){
-   console.warn('Supabase session:',error.message);
-   $('libraryStatus').textContent='Local library ready. Sign in to sync.';
-  }else if(data?.user){
-   await activateUser(data.user);
-  }else{
-   $('libraryStatus').textContent='Local library ready. Sign in to sync.';
-  }
-  db.auth.onAuthStateChange((event,session)=>{
-   if(event==='SIGNED_OUT')setTimeout(()=>deactivateUser(),0);
-   if(event==='SIGNED_IN'&&session?.user)
-    setTimeout(()=>activateUser(session.user),0);
-  });
- }catch(err){
-  console.error('VYBE startup connection error:',err);
-  $('libraryStatus').textContent='Local library ready. Cloud connection failed; retry by reloading.';
- }
-}
-
-initFilters();
-render();
-initAuth();
+});
+loadFeed();
 </script>
 </body>
 </html>
