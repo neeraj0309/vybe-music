@@ -1,0 +1,107 @@
+// Pilot device keys stay in IndexedDB. Account switching changes the key namespace.
+export function mountCircle({db,member,watch,notice,login}){
+ const $=id=>document.getElementById(id);
+ let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0;
+ const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ const enc=new TextEncoder();
+ async function call(op,j={}){
+  const {data,error}=await db.rpc('circle_api',{op,j});if(error)throw error;
+  if(data===false)throw Error('Contact unavailable.');return data;
+ }
+ async function device(owner){
+  const store=await new Promise((yes,no)=>{
+   const req=indexedDB.open('vybe-circle-device',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('keys');
+   req.onsuccess=()=>yes(req.result);req.onerror=()=>no(req.error);
+  });
+  const generated=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+  return new Promise((yes,no)=>{
+   const tx=store.transaction('keys','readwrite'),keys=tx.objectStore('keys'),req=keys.get(owner);let value;
+   req.onsuccess=()=>{value=req.result||generated;if(!req.result)keys.put(value,owner)};
+   tx.oncomplete=()=>{store.close();yes(value)};tx.onabort=()=>{store.close();no(tx.error)};
+  });
+ }
+ function clearThread(){threadSeq++;peer=null;$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
+ function close(){epoch++;open=false;clearThread();uid='';pair=null;profile=null;
+  $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
+ const action=(label,fn)=>{
+  const b=document.createElement('button');b.textContent=label;
+  b.onclick=async()=>{const v=epoch;b.disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{b.disabled=false}};return b;
+ };
+ function row(parent,label,...controls){
+  const el=document.createElement('div');el.className='contactRow';
+  const s=document.createElement('span');s.textContent=label;el.append(s,...controls);parent.append(el);
+ }
+ async function openCircle(){
+  close();open=true;const version=epoch;
+  try{const session=await member();if(version!==epoch)return;uid=session.session.user.id;
+   const key=await device(uid);if(version!==epoch)return;pair=key;await refresh();
+  }catch(e){if(version===epoch)notice(e.message)}
+ }
+ async function refresh(){
+  const v=epoch,data=await call('home');if(v!==epoch)return;
+  profile=data.profile;$('join').hidden=!!profile;$('socialPanel').hidden=!profile;
+  if(!profile)return;
+  const local=b64(await crypto.subtle.exportKey('raw',pair.publicKey));if(v!==epoch)return;
+  $('deviceHint').textContent=local===profile.pub?'Messages use this browser’s device key.':'Open your original browser to read or send encrypted messages.';
+  $('code').value=profile.code;$('contacts').replaceChildren();
+  for(const p of data.links){
+   const act=(label,op)=>action(label,async()=>{await call(op,{peer:p.id});await refresh()});
+   const buttons=[];
+   if(p.state==='friend')buttons.push(action('Message',async()=>{
+    if(local!==profile.pub)throw Error('Open your original browser to use messages.');
+    clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;
+    await history();$('thread').scrollIntoView({block:'start'});
+   }));
+   if(p.state==='incoming')buttons.push(act('Accept','accept'));
+   buttons.push(act(p.state==='friend'?'Remove':'Dismiss','remove'));
+   buttons.push(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
+   buttons.push(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
+   row($('contacts'),p.alias+' · '+p.state,...buttons);
+  }
+  if(peer&&!data.links.some(p=>p.id===peer.id&&p.state==='friend'))clearThread();
+  $('stories').replaceChildren();
+  for(const s of data.statuses){
+   const buttons=[action('Watch',()=>watch(s.reel))];
+   if(s.mine)buttons.push(action('Remove',async()=>{await call('clear_status');await refresh()}));
+   row($('stories'),s.mine?'Your status':s.alias,...buttons);
+  }
+ }
+ async function secret(p,keys){
+  const pub=await crypto.subtle.importKey('raw',bytes(p.pub),{name:'ECDH',namedCurve:'P-256'},false,[]);
+  return crypto.subtle.deriveKey({name:'ECDH',public:pub},keys.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ const aad=(id,from,to)=>enc.encode(JSON.stringify(['vybe-msg-v1',id,from,to]));
+ async function history(){
+  if(!peer)return;const seq=++threadSeq,p=peer,me=uid,k=pair;
+  const rows=await call('thread',{peer:p.id});const key=await secret(p,k),fragment=document.createDocumentFragment();
+  for(const m of rows){
+   let body='Message unavailable on this device.';
+   try{const [iv,ct]=m.envelope.split('.');
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:aad(m.id,m.a,m.a===me?p.id:me)},key,bytes(ct));
+    body=new TextDecoder().decode(clear);
+   }catch{}
+   row(fragment,(m.a===me?'You':p.alias)+' · '+body);
+  }
+  if(seq===threadSeq&&peer===p)$('history').replaceChildren(fragment);
+ }
+ // Bind visible controls with their own busy state.
+ function click(id,fn){$(id).onclick=async()=>{const v=epoch;$(id).disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{$(id).disabled=false}}}
+ click('joinBtn',async()=>{const pub=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
+  await call('join',{alias:$('alias').value,pub});await refresh()});
+ click('inviteBtn',async()=>{await call('invite',{code:$('inviteCode').value.trim()});$('inviteCode').value='';await refresh()});
+ click('showCode',()=>{$('code').hidden=!$('code').hidden});
+ click('rotateCode',async()=>{await call('rotate');await refresh()});
+ click('sendMsg',async()=>{
+  if(!peer)return;const p=peer,me=uid,v=epoch,txt=$('draft').value.trim();if(!txt)return;
+  const key=await secret(p,pair),iv=crypto.getRandomValues(new Uint8Array(12)),id=crypto.randomUUID();
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(id,me,p.id)},key,enc.encode(txt));
+  if(v!==epoch||p!==peer)return;
+  await call('send',{peer:p.id,id,envelope:b64(iv)+'.'+b64(ct)});
+  if(v===epoch&&p===peer){$('draft').value='';await history()}
+ });
+ $('signCircle').onclick=login;
+ setInterval(async()=>{if(!open||!uid||document.hidden||loading)return;loading=true;try{await refresh();await history()}catch(e){if(open){clearThread();notice(e.message)}}finally{loading=false}},7000);
+ return {open:openCircle,close,status:async reel=>{await member();await call('status',{reel});notice('Added to your friends-only status for 24 hours.')}};
+}

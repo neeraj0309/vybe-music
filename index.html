@@ -70,14 +70,30 @@ nav button::before{display:block;font-size:19px;line-height:1.25}
 #notice:not(:empty){position:relative;z-index:4;margin:4px 0;padding:8px 12px;background:#292f28;border-radius:10px}
 #music iframe{height:calc(100dvh - var(--head) - var(--foot) - 6px)}
 @media(max-width:600px){main:has(#watch:not([hidden])){padding:0}#watch{border-radius:0}}
+
+[data-tab=circle]::before{content:'◎'}
+nav button{min-width:0}.rail{max-height:84%;overflow:auto}.rail button{border-radius:18px;font-size:12px}
+.rail button.shareAction{color:#192112;background:#d6ff57}.rail button.statusAction{color:#d5c1ff}
+#circle h2{margin:6px 0}.contactRow{padding:10px 0;border-bottom:1px solid #38413c;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.contactRow span{flex:1 1 125px;overflow-wrap:anywhere}.contactRow button{padding:6px 9px;font-size:13px}
+#circle button,#studioSound{margin-top:6px}#circle input,#draft{margin-bottom:6px}
+@media(max-height:650px){.rail{gap:3px}.rail button{min-height:34px}}
+
+.brand{display:flex;align-items:center}.brand i{display:inline-block;width:18px;height:23px;margin-right:9px;background:var(--lime);clip-path:polygon(0 37%,18% 37%,18% 7%,36% 7%,36% 58%,54% 58%,54% 20%,72% 20%,72% 0,91% 0,91% 76%,72% 76%,72% 100%,53% 100%,53% 78%,35% 78%,35% 90%,17% 90%,17% 60%,0 60%)}
+#circle .box,#create .box{background:linear-gradient(145deg,#282d29,#1c201e);border:1px solid #353c36}
+#circle h1,#create h1{letter-spacing:-.075em}.contactRow span{font-weight:580}
+.caption small{border-radius:6px;color:#e4ffad}.rail button{font-variant-numeric:tabular-nums}
+#music iframe{display:block}nav button[aria-current="page"]{box-shadow:0 0 0 1px #d6ff5755}
 </style>
+<script src="catalogue.js"></script>
 </head>
 <body>
-<header><div class="brand">VY<b>BE</b></div><button id="account">My account</button></header>
-<nav aria-label="Main navigation">
+<header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><button id="account">My account</button></header>
+<nav aria-label="Explore VYBE">
 <button data-tab="feed" aria-current="page">For You</button>
 <button data-tab="hot">On Fire</button>
-<button data-tab="create">Studio</button>
+<button data-tab="create">Create</button>
+<button data-tab="circle">Circle</button>
 <button data-tab="music">Tunes</button>
 </nav>
 <main>
@@ -97,7 +113,8 @@ nav button::before{display:block;font-size:19px;line-height:1.25}
 <input id="camera" type="file" accept="video/*" capture="environment">
 <p>Up to 60 seconds and 25 MB. MP4 works best across phones.</p>
 <video id="preview" controls playsinline hidden></video>
-<label for="track">Soundtrack · optional</label>
+<label for="studioSound">Choose a VYBE soundtrack</label><select id="studioSound"><option value="">Original clip audio or your own file</option></select>
+<label for="track">Or add an audio file you can use</label>
 <input id="track" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/aac,audio/ogg">
 <small>A soundtrack replaces the clip’s original audio during VYBE playback.</small>
 <label for="caption">Caption</label>
@@ -109,9 +126,17 @@ nav button::before{display:block;font-size:19px;line-height:1.25}
 <button class="primary" id="publish">Submit for review</button>
 </form>
 </section>
+<section id="circle" hidden><h1>Your circle.</h1><p>Connect by private invite code to chat and share 24-hour reel statuses.</p>
+<button id="signCircle">My account</button>
+<div class="box" id="join" hidden><label for="alias">Pick a nickname</label><input id="alias" maxlength="24" placeholder="lowercase letters, numbers or underscores"><button id="joinBtn" class="primary">Join Circle on this device</button><p>Keep this browser’s data. Your message key is saved here.</p></div>
+<div id="socialPanel" hidden><div class="box"><h2>Status</h2><p>Choose + Status on any reel. Only accepted friends can see your current status.</p><div id="stories"></div></div>
+<div class="box"><h2>Friends</h2><button id="showCode">Show / hide my invite code</button><input id="code" readonly hidden aria-label="My invite code"><button id="rotateCode">Replace code</button>
+<label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><button id="inviteBtn">Send request</button><div id="contacts"></div></div>
+<div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music" hidden><iframe id="player" title="VYBE music and account" src="./music.html"></iframe></section>
 </main>
 <script type="module">
+import {mountCircle} from './circle.js';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');
@@ -167,6 +192,7 @@ function wire(video){
  });
 }
 function switchTab(next){
+ circle.close();$('circle').hidden=next!=='circle';if(next==='circle')circle.open();
  stopClips();request++;tab=next;note('');
  $('watch').hidden=!['feed','hot'].includes(next);
  $('create').hidden=next!=='create';
@@ -196,7 +222,7 @@ function button(label,action){
  const b=document.createElement('button');b.textContent=label;b.onclick=action;return b;
 }
 function card(item){
- const el=document.createElement('article');
+ const el=document.createElement('article');el.id='clip-'+item.id;
  const video=document.createElement('video');
  video.playsInline=true;video.preload='metadata';video.muted=true;video.loop=false;
  video.onloadedmetadata=()=>video.classList.toggle('vertical',video.videoHeight>video.videoWidth);
@@ -250,7 +276,19 @@ function card(item){
   }
  });
  const meta=document.createElement('div');meta.className='caption';meta.append(mood,caption);
- actions.append(heart,volume,playback);
+ const share=button('↗ Share',async()=>{
+  const url=new URL(location.href);url.search='';url.hash='reel='+encodeURIComponent(item.id);
+  try{if(navigator.share)await navigator.share({title:'VYBE · '+item.caption,url:url.href});
+  else{await navigator.clipboard.writeText(url.href);note('Copied the reel link. Pilot sign-in is required.')}}catch(e){
+   if(e.name!=='AbortError')prompt('Copy the pilot reel link',url.href);
+  }
+ });
+ share.className='shareAction';share.setAttribute('aria-label','Share reel link');
+ const status=button('+ Status',async()=>{try{await circle.status(item.id)}catch(e){note(e.message+' Open Circle to join first.')}});
+ status.className='statusAction';status.setAttribute('aria-label','Add reel to friends-only status');
+ if(!item.starter&&!item.linked)actions.append(heart);
+ actions.append(share,status,volume,playback);
+ if(item.starter)actions.append(button('Use sound',()=>{switchTab('create');$('studioSound').value=item.id;selectSound()}));
 
  if(item.mine)actions.append(button('Delete clip',async()=>{
   if(!confirm('Delete your pilot clip?'))return;
@@ -281,14 +319,30 @@ async function loadFeed(){
  const {data,error}=await db.rpc('vybe_feed',{hot});
  if(seq!==request)return;
  if(error){note('Feed unavailable. Check the connection and run setup.sql in Supabase.');return}
- if(!data.length){$('summary').textContent=hot?'No trending clips this week yet.':'No approved clips yet. Studio submissions appear after review.';return}
+ if(!data.length&&hot){$('summary').textContent=hot?'No trending clips this week yet.':'No approved clips yet. Studio submissions appear after review.';return}
  const paths=data.flatMap(row=>[row.video,row.sound].filter(Boolean));
- const signed=await bucket.createSignedUrls(paths,600);
+ const signed=paths.length?await bucket.createSignedUrls(paths,600):{data:[]};
  if(signed.error)throw signed.error;
  const urls=new Map(signed.data.map(item=>[item.path,item.signedUrl]));
  if(seq!==request)return;
  for(const row of data){
   if(urls.get(row.video))$('cards').append(card({...row,videoUrl:urls.get(row.video),soundUrl:urls.get(row.sound)}));
+ }
+ if(!hot){
+ for(const song of window.VYBE_TRACKS.filter(t=>t.reel)){
+  $('cards').append(card({id:song.id,starter:true,videoUrl:song.reel,caption:song.title+' · '+song.artist,mood:song.genre,hearts:0}));
+ }
+ const target=new URLSearchParams(location.hash.slice(1)).get('reel');
+ if(target&&!document.getElementById('clip-'+target)&&/^[0-9a-f-]{36}$/i.test(target)){
+  const {data:row}=await db.from('vybe_clips').select('id,caption,mood,video,sound').eq('id',target).eq('approved',true).maybeSingle();
+  if(seq!==request)return;
+  if(row){
+   const {data:files}=await bucket.createSignedUrls([row.video,row.sound].filter(Boolean),600);
+   if(seq!==request)return;
+   if(files?.[0]?.signedUrl)$('cards').append(card({...row,videoUrl:files[0].signedUrl,soundUrl:files[1]?.signedUrl,hearts:0,linked:true}));
+  }
+ }
+ if(target)requestAnimationFrame(()=>{const el=document.getElementById('clip-'+target);if(el)el.scrollIntoView({block:'nearest'});else note('This reel is unavailable.')});
  }
  if($('cards').children.length)$('watch').classList.add('loaded');
  }catch(e){if(seq===request){$('summary').textContent='Invite-only pilot';note(e.message)}}
@@ -305,7 +359,12 @@ function chooseVideo(input,other){
 }
 $('pick').onchange=()=>chooseVideo($('pick'),$('camera'));
 $('camera').onchange=()=>chooseVideo($('camera'),$('pick'));
-$('track').onchange=()=>{
+const studio=$('studioSound');
+for(const s of window.VYBE_TRACKS.filter(t=>t.reuse))studio.add(new Option(s.title,s.id));
+function selectSound(){const s=window.VYBE_TRACKS.find(t=>t.id===studio.value);
+ $('track').value='';$('preview').pause();URL.revokeObjectURL(soundUrl);soundUrl='';bindSound($('preview'),s?.url||'')}
+studio.onchange=selectSound;
+$('track').onchange=()=>{studio.value='';
  $('preview').pause();URL.revokeObjectURL(soundUrl);
  const f=$('track').files[0];soundUrl=f?URL.createObjectURL(f):'';
  bindSound($('preview'),soundUrl);
@@ -331,7 +390,11 @@ $('composer').onsubmit=async e=>{
  const uploaded=[];let insertStarted=false;
  try{
   const data=await requireMember();
-  const seconds=$('preview').duration,audio=$('track').files[0];
+  const seconds=$('preview').duration;
+  let audio=$('track').files[0];
+  const song=window.VYBE_TRACKS.find(t=>t.id===studio.value&&t.reuse);
+  if(song){const response=await fetch(song.url);if(!response.ok)throw Error('Could not load selected track.');
+   audio=new File([await response.blob()],song.id+'.mp3',{type:'audio/mpeg'})}
   if(!videoFile||!Number.isFinite(seconds)||seconds<=0||seconds>60.1)
    throw Error('Choose a playable clip of 60 seconds or less.');
   if([videoFile,audio].some(f=>f&&f.size>25*1024*1024))throw Error('Each file must be 25 MB or smaller.');
@@ -357,7 +420,12 @@ $('composer').onsubmit=async e=>{
   note(insertStarted?'Check the feed before retrying. '+err.message:err.message);
  }finally{submit.disabled=false}
 };
-db.auth.onAuthStateChange((event)=>{
+const circle=mountCircle({db,member:requireMember,watch:id=>{location.hash='reel='+encodeURIComponent(id);switchTab('feed')},notice:note,login:()=>$('account').click()});
+let circleSession='';
+db.auth.onAuthStateChange((event,session)=>{
+ const next=session?.user?.id||'';
+ if(next!==circleSession){circleSession=next;circle.close();if(next&&tab==='circle')setTimeout(()=>circle.open(),0)}
+ if(event==='SIGNED_OUT'){circle.close();if(tab==='circle')note('Sign in to open Circle.')}
  if(event==='SIGNED_OUT'||event==='SIGNED_IN'){
   clearCards();request++;
   if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);

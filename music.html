@@ -502,6 +502,12 @@ placeholder="Password" minlength="6" autocomplete="current-password" required>
 type="submit">Sign In</button>
 </form>
 
+<details class="accountpanel" id="phoneBox"><summary>Continue with mobile OTP</summary>
+<label for="phone">Mobile number with country code</label><input id="phone" class="authinput" type="tel" autocomplete="tel" placeholder="+91 98765 43210">
+<button type="button" class="pill" id="otpSend">Send code</button>
+<label for="smsCode">SMS code</label><input id="smsCode" class="authinput" autocomplete="one-time-code" inputmode="numeric">
+<button type="button" class="primary" id="otpVerify">Verify number</button>
+<p id="phoneMsg" role="status"></p></details>
 <p id="authMessage"></p>
 <div style="text-align:center">
 <button class="authlink" id="authSwitch"
@@ -510,6 +516,7 @@ onclick="switchAuth()">Create an account</button>
 </div>
 </div>
 
+<script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
 <script>
@@ -551,7 +558,8 @@ function authFeedback(message,success=false){
  $('authMessage').textContent=message;
 }
 
-const songs=[];
+const songs=window.VYBE_TRACKS;
+const restoreIds=v=>v.map(id=>songs.findIndex(s=>s.id===id)).filter(valid);
 
 const $=id=>document.getElementById(id);
 const audio=$('audio');
@@ -565,10 +573,10 @@ function safeRead(key,fallback){
 }
 
 function normalLikes(v){
- return Array.isArray(v)?[...new Set(v.filter(valid))]:[];
+ return Array.isArray(v)?[...new Set(restoreIds(v))]:[];
 }
 function normalRecent(v){
- return Array.isArray(v)?[...new Set(v.filter(valid))].slice(0,8):[];
+ return Array.isArray(v)?[...new Set(restoreIds(v))].slice(0,8):[];
 }
 function normalPlaylists(v){
  if(!Array.isArray(v))return [];
@@ -577,7 +585,7 @@ function normalPlaylists(v){
  .filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.tracks))
  .map(p=>({
   name:p.name.slice(0,60),
-  tracks:[...new Set(p.tracks.filter(valid))]
+  tracks:[...new Set(restoreIds(p.tracks))]
  }));
 }
 
@@ -593,9 +601,9 @@ let authBusy=false;
 
 function snapshot(){
  return {
-  likes:[...favourites],
-  playlists:JSON.parse(JSON.stringify(playlists)),
-  recent:[...recent]
+  likes:favourites.map(i=>songs[i].id),
+  playlists:playlists.map(p=>({name:p.name,tracks:p.tracks.map(i=>songs[i].id)})),
+  recent:recent.map(i=>songs[i].id)
  };
 }
 
@@ -607,9 +615,10 @@ function applyLibrary(data){
 }
 
 function localSave(){
- localStorage.setItem('vybeLikes',JSON.stringify(favourites));
- localStorage.setItem('vybePlaylists',JSON.stringify(playlists));
- localStorage.setItem('vybeRecent',JSON.stringify(recent));
+ const state=snapshot();
+ localStorage.setItem('vybeLikes',JSON.stringify(state.likes));
+ localStorage.setItem('vybePlaylists',JSON.stringify(state.playlists));
+ localStorage.setItem('vybeRecent',JSON.stringify(state.recent));
 }
 
 function save(){
@@ -1014,21 +1023,48 @@ function showLicence(i){
  <b>Status:</b> ${esc(s.rights)}<br>
  <b>Licence:</b> ${esc(s.licence)}<br>
  <b>Credit:</b> ${esc(s.credit)}</p>
- ${s.source ? `<p><a style="color:#d6b0ff" href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">Original recording and artist credits ↗</a></p>` : '<p class="muted">Commercial streaming rights are not verified.</p>'}
- <a href="${esc(s.licenceUrl)}" target="_blank"
- rel="noopener noreferrer" style="color:#d6b0ff">
- ${s.source ? "View Creative Commons licence" : "View source information"} ↗</a>`);
+
+ <a href="MUSIC-RIGHTS.txt" target="_blank" rel="noopener">View catalogue credits and permissions</a>`);
 }
 
 /* VYBE ACCOUNT SYSTEM */
 
+let smsTarget=null;
+async function otpAction(button,run){
+ button.disabled=true;
+ try{if(!await connectSupabase())throw Error(connectionIssue);await run()}
+ catch(e){$('phoneMsg').textContent=e.message}finally{button.disabled=false}
+}
+$('otpSend').onclick=e=>otpAction(e.currentTarget,async()=>{
+ const phone=$('phone').value.replace(/[ ()-]/g,'');
+ if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Enter country code and number, such as +91 followed by 10 digits.');
+ smsTarget=null;
+ const owner=user?.id||null;
+ const result=owner?await db.auth.updateUser({phone}):await db.auth.signInWithOtp({phone});
+ if(result.error)throw result.error;
+ smsTarget={phone,owner};$('phoneMsg').textContent='SMS requested. Enter the code here.';
+});
+$('otpVerify').onclick=e=>otpAction(e.currentTarget,async()=>{
+ if(!smsTarget||smsTarget.owner!==(user?.id||null))throw Error('Request a new code first.');
+ const {phone,owner}=smsTarget;
+ const {data,error}=await db.auth.verifyOtp({phone,token:$('smsCode').value.trim(),type:owner?'phone_change':'sms'});
+ if(error)throw error;
+ smsTarget=null;$('smsCode').value='';$('phoneMsg').textContent='Number verified.';
+ if(data.user)await activateUser(data.user);
+ closeAuth();closeModal();
+});
+function linkPhone(){
+ closeModal();openAuth();$('phoneBox').open=true;$('phone').focus();
+}
 function openAuth(mode='signin'){
  authMode=mode;
+ $('authForm').hidden=!!user;$('authSwitch').hidden=!!user;$('phoneBox').open=!!user;
  $('authScreen').classList.remove('hidden');
  updateAuthScreen();
 }
 
 function closeAuth(){
+ smsTarget=null;$('smsCode').value='';$('phoneMsg').textContent='';
  $('authScreen').classList.add('hidden');
  $('authMessage').textContent='';
 }
@@ -1181,6 +1217,7 @@ function openAccount(){
  <div class="accountpanel">
  <p><b>Signed in as</b><br>${esc(user.email||'VYBE User')}</p>
  <p class="muted">Your music library is linked to your account.</p>
+ <p><button class="pill" onclick="linkPhone()">Link mobile number</button></p>
  <button class="primary" onclick="retryCloudSave()">
  ☁ Sync Library</button>
  <p><button class="pill" onclick="signOut()">Log Out</button></p>
