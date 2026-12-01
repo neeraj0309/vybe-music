@@ -82,9 +82,9 @@ export function mountCircle({db,member,watch,notice,login}){
     const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:aad(m.id,m.a,m.a===me?p.id:me)},key,bytes(ct));
     body=new TextDecoder().decode(clear);
    }catch{}
-   row(fragment,(m.a===me?'You':p.alias)+' · '+body);
+   const bubble=document.createElement('div');bubble.className='chatBubble '+(m.a===me?'mine':'theirs');const name=document.createElement('small');name.textContent=m.a===me?'You':p.alias;const text=document.createElement('div');text.textContent=body;bubble.append(name,text);fragment.append(bubble);
   }
-  if(seq===threadSeq&&peer===p)$('history').replaceChildren(fragment);
+  if(seq===threadSeq&&peer===p){const h=$('history'),bottom=h.scrollHeight-h.scrollTop-h.clientHeight<70;h.replaceChildren(fragment);if(bottom)h.scrollTop=h.scrollHeight;}
  }
  // Bind visible controls with their own busy state.
  function click(id,fn){$(id).onclick=async()=>{const v=epoch;$(id).disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{$(id).disabled=false}}}
@@ -103,5 +103,8 @@ export function mountCircle({db,member,watch,notice,login}){
  });
  $('signCircle').onclick=login;
  setInterval(async()=>{if(!open||!uid||document.hidden||loading)return;loading=true;try{await refresh();await history()}catch(e){if(open){clearThread();notice(e.message)}}finally{loading=false}},7000);
+ // Faster thread-only polling; no database publication changes required.
+ let threadBusy=false;setInterval(async()=>{if(!open||!peer||document.hidden||loading||threadBusy)return;threadBusy=true;try{await history()}catch(e){/* regular refresh handles access changes */}finally{threadBusy=false}},2000);
+ $('draft').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('sendMsg').disabled)$('sendMsg').click()}});
  return {open:openCircle,close,status:async reel=>{await member();await call('status',{reel});notice('Added to your friends-only status for 24 hours.')}};
 }

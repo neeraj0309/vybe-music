@@ -89,6 +89,7 @@ nav button{min-width:0}.rail{max-height:84%;overflow:auto}.rail button{border-ra
 body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{background:#141417;display:flex}nav button{order:3;color:#bcbcc6}nav button[aria-current=page]{background:transparent;color:var(--lime);box-shadow:none}nav button[data-tab=music]{order:0}nav button[data-tab=search]{order:1}nav button[data-tab=feed]{order:2}nav button[data-tab=library]{order:3}nav button[data-tab=circle]{order:4}
 [data-tab=music]::before{content:'⌂'}[data-tab=search]::before{content:'⌕'}[data-tab=library]::before{content:'▤'}[data-tab=feed]::before{content:'▷'}
 .musicMode main{padding:0}#music iframe{height:calc(100dvh - var(--head) - var(--foot))}#circle .box,#create .box{background:#202026;border-color:#38383f}.rail button{background:#16161bbd;border:0;border-radius:24px}.rail button.shareAction{background:var(--lime)}#newClip{border-radius:50%;padding:6px 12px}#notice:not(:empty){position:fixed;top:var(--head);left:12px;right:12px;z-index:20;max-width:700px;margin:auto}
+#history{display:flex;flex-direction:column;gap:8px;max-height:48dvh;overflow:auto;padding:12px 4px;overscroll-behavior:contain}.chatBubble{max-width:82%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}.chatBubble small{display:block;opacity:.75;margin-bottom:4px}.chatBubble.mine{align-self:flex-end;background:#d6ff57;color:#182012;border-bottom-right-radius:4px}.chatBubble.theirs{align-self:flex-start;background:#36363f;color:white;border-bottom-left-radius:4px}#draft{width:100%;min-height:64px}#thread #sendMsg{width:100%}
 </style>
 <script src="catalogue.js"></script>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -145,7 +146,7 @@ body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{backgr
 </main>
 <script type="module">
 import {mountSocial} from './social.js';
-import {mountCircle} from './circle.js';
+import {mountCircle} from './circle.js?v=10';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');
