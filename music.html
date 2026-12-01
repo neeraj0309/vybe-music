@@ -1157,12 +1157,18 @@ async function submitAuth(e){
  }
 }
 
-async function activateUser(newUser){
+let activationQueue=Promise.resolve();
+function activateUser(newUser){
+ const run=activationQueue.then(()=>activateUserOnce(newUser));
+ activationQueue=run.catch(()=>{});
+ return run;
+}
+async function activateUserOnce(newUser){
  if(!db||!newUser)return;
- if(user&&user.id===newUser.id&&cloudReady)return;
+ if(user&&user.id===newUser.id&&cloudReady){user=newUser;return;}
  if(user&&user.id!==newUser.id)await deactivateUser();
 
- guestSnapshot=snapshot();
+ if(!user)guestSnapshot=snapshot();
  user=newUser;
  cloudReady=false;
  $('accountButton').textContent='My Account';
@@ -1195,15 +1201,18 @@ async function activateUser(newUser){
    }
 
    const {error:writeError}=await db.from('user_libraries')
-    .insert({
+    .upsert({
      user_id:newUser.id,
      likes:chosen.likes,
      playlists:chosen.playlists,
      recent:chosen.recent
-    });
+    },{onConflict:'user_id',ignoreDuplicates:true});
 
    if(writeError)throw writeError;
-   applyLibrary(chosen);
+   const {data:stored,error:readError}=await db.from('user_libraries').select('likes,playlists,recent').eq('user_id',newUser.id).single();
+   if(readError)throw readError;
+   if(!user||user.id!==newUser.id)return;
+   applyLibrary(stored);
    cloudReady=true;
    $('libraryStatus').textContent='☁ Your cloud library';
   }
@@ -1244,9 +1253,9 @@ function openAccount(){
  }
  openModal(`<h2>👤 My VYBE Account</h2>
  <div class="accountpanel">
- <p><b>Signed in as</b><br>${esc(user.email||'VYBE User')}</p>
- <p class="muted">Your music library is linked to your account.</p>
- <p><button class="pill" onclick="linkPhone()">Link mobile number</button></p>
+ <p><b>Signed in as</b><br>${esc(user.email||user.phone||'VYBE User')}</p>
+ <p class="muted">${cloudReady?'Your music library is linked to your account.':'Cloud library not loaded. Reopen the app to retry.'}</p>
+ ${user.phone?'':'<p><button class="pill" onclick="linkPhone()">Link mobile number</button></p>'}
  <button class="primary" onclick="retryCloudSave()">
  ☁ Sync Library</button>
  <p><button class="pill" onclick="signOut()">Log Out</button></p>
