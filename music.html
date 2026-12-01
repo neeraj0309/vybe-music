@@ -383,7 +383,7 @@ oninput="renderSearch()">
 <select id="rightsFilter" onchange="renderCatalogue()">
 <option value="All">All rights statuses</option>
 <option value="Demo only">Demo only</option>
-<option value="Cleared">Cleared</option>
+<option value="Cleared">Cleared</option><option value="Verified for streaming">Verified for streaming</option>
 </select>
 </div>
 
@@ -558,7 +558,18 @@ function authFeedback(message,success=false){
  $('authMessage').textContent=message;
 }
 
-const songs=window.VYBE_TRACKS;
+const songs=window.VYBE_TRACKS.slice();
+const legacyCount=songs.length;
+let unavailable={likes:[],recent:[],playlists:Object.create(null)};
+let playbackRequest=0;
+async function loadCloudCatalogue(){
+ const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
+ if(error)throw error;
+ songs.splice(legacyCount);
+ for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:'Streaming only; reuse not granted',credit:t.vybe_artists?.name||'',reuse:false});
+ initFilters();
+}
+
 const restoreIds=v=>v.map(id=>songs.findIndex(s=>s.id===id)).filter(valid);
 
 const $=id=>document.getElementById(id);
@@ -601,13 +612,15 @@ let authBusy=false;
 
 function snapshot(){
  return {
-  likes:favourites.map(i=>songs[i].id),
-  playlists:playlists.map(p=>({name:p.name,tracks:p.tracks.map(i=>songs[i].id)})),
-  recent:recent.map(i=>songs[i].id)
+  likes:[...new Set([...favourites.map(i=>songs[i].id),...unavailable.likes])],
+  playlists:playlists.map(p=>({name:p.name,tracks:[...new Set([...p.tracks.map(i=>songs[i].id),...(Object.hasOwn(unavailable.playlists,p.name)?unavailable.playlists[p.name]:[])])]})),
+  recent:[...new Set([...recent.map(i=>songs[i].id),...unavailable.recent])]
  };
 }
 
 function applyLibrary(data){
+ const missing=ids=>(Array.isArray(ids)?ids:[]).filter(id=>!songs.some(s=>s.id===id));
+ unavailable={likes:missing(data.likes),recent:missing(data.recent),playlists:Object.fromEntries((Array.isArray(data.playlists)?data.playlists:[]).filter(p=>p&&typeof p.name==='string').map(p=>[p.name,missing(p.tracks)]))};
  favourites=normalLikes(data.likes);
  playlists=normalPlaylists(data.playlists);
  recent=normalRecent(data.recent);
@@ -687,10 +700,20 @@ function syncPlayer(){
  updateButton();
 }
 
-function playSong(i){
+async function playSong(i){
  if(!valid(i))return;
+ const request=++playbackRequest, track=songs[i];
+ let url=track.url;
+ if(track.path){
+  if(!user)return openAuth('signin');
+  const {data,error}=await db.storage.from('vybe-music').createSignedUrl(track.path,300);
+  if(request!==playbackRequest)return;
+  if(error||!data?.signedUrl)return alert('Track unavailable or streaming rights expired.');
+  url=data.signedUrl;
+ }
+ if(request!==playbackRequest)return;
  current=i;started=true;
- audio.src=songs[i].url;
+ audio.src=url;
  recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
  save();
  $('progress').value=0;
@@ -830,7 +853,7 @@ function render(){
 }
 
 function like(i){
- if(!valid(i))return;
+ if(!valid(i)||!canEdit())return;
  favourites=favourites.includes(i)?
  favourites.filter(x=>x!==i):[...favourites,i];
  save();render();
@@ -1142,6 +1165,7 @@ async function activateUser(newUser){
  $('libraryStatus').textContent='Loading your cloud library...';
 
  try{
+  await loadCloudCatalogue();
   const {data,error}=await db.from('user_libraries')
    .select('likes,playlists,recent')
    .eq('user_id',newUser.id)
@@ -1197,6 +1221,7 @@ async function deactivateUser(){
    check();
   });
  }
+ playbackRequest++;audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.splice(legacyCount);initFilters();
  user=null;
  cloudReady=false;
  cloudRevision=0;

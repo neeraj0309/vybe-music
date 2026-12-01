@@ -86,6 +86,9 @@ nav button{min-width:0}.rail{max-height:84%;overflow:auto}.rail button{border-ra
 #music iframe{display:block}nav button[aria-current="page"]{box-shadow:0 0 0 1px #d6ff5755}
 </style>
 <script src="catalogue.js"></script>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><button id="account">My account</button></header>
@@ -433,5 +436,6 @@ db.auth.onAuthStateChange((event,session)=>{
 });
 loadFeed();
 </script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
