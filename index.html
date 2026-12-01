@@ -84,24 +84,29 @@ nav button{min-width:0}.rail{max-height:84%;overflow:auto}.rail button{border-ra
 #circle h1,#create h1{letter-spacing:-.075em}.contactRow span{font-weight:580}
 .caption small{border-radius:6px;color:#e4ffad}.rail button{font-variant-numeric:tabular-nums}
 #music iframe{display:block}nav button[aria-current="page"]{box-shadow:0 0 0 1px #d6ff5755}
+
+:root{--bg:#101012;--panel:#202026;--line:#38383f;--lime:#ceff43;--shell:760px;--head:calc(58px + env(safe-area-inset-top));--foot:calc(64px + env(safe-area-inset-bottom))}
+body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{background:#141417;display:flex}nav button{order:3;color:#bcbcc6}nav button[aria-current=page]{background:transparent;color:var(--lime);box-shadow:none}nav button[data-tab=music]{order:0}nav button[data-tab=search]{order:1}nav button[data-tab=feed]{order:2}nav button[data-tab=library]{order:3}nav button[data-tab=circle]{order:4}
+[data-tab=music]::before{content:'⌂'}[data-tab=search]::before{content:'⌕'}[data-tab=library]::before{content:'▤'}[data-tab=feed]::before{content:'▷'}
+.musicMode main{padding:0}#music iframe{height:calc(100dvh - var(--head) - var(--foot))}#circle .box,#create .box{background:#202026;border-color:#38383f}.rail button{background:#16161bbd;border:0;border-radius:24px}.rail button.shareAction{background:var(--lime)}#newClip{border-radius:50%;padding:6px 12px}#notice:not(:empty){position:fixed;top:var(--head);left:12px;right:12px;z-index:20;max-width:700px;margin:auto}
 </style>
 <script src="catalogue.js"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
-<body>
-<header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><button id="account">My account</button></header>
+<body class="musicMode">
+<header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><div class="row"><button id="newClip" aria-label="Create reel">＋</button><button id="account">Account</button></div></header>
 <nav aria-label="Explore VYBE">
-<button data-tab="feed" aria-current="page">For You</button>
-<button data-tab="hot">On Fire</button>
-<button data-tab="create">Create</button>
+<button data-tab="feed">Reels</button>
+<button data-tab="search">Search</button>
+<button data-tab="library">Library</button>
 <button data-tab="circle">Circle</button>
-<button data-tab="music">Tunes</button>
+<button data-tab="music" aria-current="page">Home</button>
 </nav>
 <main>
 <p id="notice" role="status"></p>
-<section id="watch">
+<section id="watch" hidden>
 <div class="hero"><h1 id="title">Fresh drops.</h1></div>
 <p id="summary"></p><div id="cards"></div>
 <button id="refresh">↻ Refresh</button>
@@ -136,7 +141,7 @@ nav button{min-width:0}.rail{max-height:84%;overflow:auto}.rail button{border-ra
 <div class="box"><h2>Friends</h2><button id="showCode">Show / hide my invite code</button><input id="code" readonly hidden aria-label="My invite code"><button id="rotateCode">Replace code</button>
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><button id="inviteBtn">Send request</button><div id="contacts"></div></div>
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
-<section id="music" hidden><iframe id="player" title="VYBE music and account" src="./music.html"></iframe></section>
+<section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
 <script type="module">
 import {mountCircle} from './circle.js';
@@ -146,7 +151,7 @@ const bucket=db.storage.from('vybe-media');
 const $=id=>document.getElementById(id);
 const note=text=>{$('notice').textContent=text};
 
-let tab='feed',request=0,videoFile=null,previewUrl='',soundUrl='',classifier=null;
+let tab='music',request=0,videoFile=null,previewUrl='',soundUrl='',classifier=null;
 const attached=new Map();
 const observer=new IntersectionObserver(entries=>{
  for(const entry of entries){
@@ -199,7 +204,9 @@ function switchTab(next){
  stopClips();request++;tab=next;note('');
  $('watch').hidden=!['feed','hot'].includes(next);
  $('create').hidden=next!=='create';
- $('music').hidden=next!=='music';
+ const musicMode=['music','search','library','discover'].includes(next);
+ $('music').hidden=!musicMode;document.body.classList.toggle('musicMode',musicMode);
+ if(musicMode){const frame=$('player');const section=next==='music'?'home':next;const go=()=>frame.contentWindow.showTab?.(section);if(frame.contentWindow.showTab)go();else frame.addEventListener('load',go,{once:true});}
  for(const btn of document.querySelectorAll('nav button')){
   if(btn.dataset.tab===next)btn.setAttribute('aria-current','page');
   else btn.removeAttribute('aria-current');
@@ -207,8 +214,9 @@ function switchTab(next){
  if(!$('watch').hidden)loadFeed();
 }
 document.querySelector('nav').onclick=e=>{
- if(e.target.dataset.tab)switchTab(e.target.dataset.tab);
+ const b=e.target.closest("button[data-tab]");if(b)switchTab(b.dataset.tab);
 };
+$('newClip').onclick=()=>switchTab('create');
 $('account').onclick=()=>{
  switchTab('music');
  const frame=$('player');
@@ -229,7 +237,11 @@ function card(item){
  const video=document.createElement('video');
  video.playsInline=true;video.preload='metadata';video.muted=true;video.loop=false;
  video.onloadedmetadata=()=>video.classList.toggle('vertical',video.videoHeight>video.videoWidth);
- video.onerror=()=>note('Clip unavailable. Refresh the feed to renew playback.');
+ let retries=0;
+ video.onerror=async()=>{
+  if(!item.video||retries++>=1){note('Clip unavailable. Tap Refresh to retry.');return;}
+  try{const {data,error}=await bucket.createSignedUrl(item.video,600);if(error||!data?.signedUrl)throw error||Error('No playback URL');if(!video.isConnected)return;video.src=data.signedUrl;video.load();if(!$('watch').hidden&&!document.hidden&&!video.dataset.userPaused&&video.getBoundingClientRect().bottom>0&&video.getBoundingClientRect().top<innerHeight)video.play().catch(()=>{});}catch{note('Clip unavailable. Tap Refresh to retry.');}
+ };
 
  video.src=item.videoUrl;wire(video);
  if(item.sound)bindSound(video,item.soundUrl);
@@ -434,7 +446,7 @@ db.auth.onAuthStateChange((event,session)=>{
   if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
  }
 });
-loadFeed();
+if(new URLSearchParams(location.hash.slice(1)).has("reel"))switchTab("feed");else switchTab("music");
 </script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
