@@ -135,7 +135,7 @@ body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{backgr
 </form>
 </section>
 <section id="circle" hidden><h1>Your circle.</h1><p>Connect by private invite code to chat and share 24-hour reel statuses.</p>
-<button id="signCircle">My account</button><button id="socialProfile">Edit profile</button><button id="socialDiscover">Discover people</button>
+<button id="signCircle">My account</button><button id="socialProfile">Edit profile</button><button id="socialDiscover">Discover people</button><button id="socialActivity">Activity</button>
 <div class="box" id="join" hidden><label for="alias">Pick a nickname</label><input id="alias" maxlength="24" placeholder="lowercase letters, numbers or underscores"><button id="joinBtn" class="primary">Join Circle on this device</button><p>Keep this browser’s data. Your message key is saved here.</p></div>
 <div id="socialPanel" hidden><div class="box"><h2>Status</h2><p>Choose + Status on any reel. Only accepted friends can see your current status.</p><div id="stories"></div></div>
 <div class="box"><h2>Friends</h2><button id="showCode">Show / hide my invite code</button><input id="code" readonly hidden aria-label="My invite code"><button id="rotateCode">Replace code</button>
@@ -440,6 +440,7 @@ $('composer').onsubmit=async e=>{
 const social=mountSocial({db,member:requireMember});
 $("socialProfile").onclick=()=>social.profile();
 $("socialDiscover").onclick=()=>social.discover();
+$("socialActivity").onclick=()=>social.activity();
 const circle=mountCircle({db,member:requireMember,watch:id=>{location.hash='reel='+encodeURIComponent(id);switchTab('feed')},notice:note,login:()=>$('account').click()});
 let circleSession='';
 db.auth.onAuthStateChange((event,session)=>{
