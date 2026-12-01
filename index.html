@@ -95,16 +95,10 @@ body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{backgr
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
-</head>
+<style>body,button,input,textarea,select{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{font-size:15px;line-height:1.5}h1{font-size:clamp(26px,5vw,32px)!important;letter-spacing:-.04em!important}h2{font-size:20px!important}nav button{order:0!important;font-size:11px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}nav button::before{content:none!important}nav svg{width:23px;height:23px}nav [data-tab=create] svg{color:#c4f957;width:28px;height:28px}#circle:not([hidden]) #statusPanel{display:none}.statusMode #circle:not([hidden]) #statusPanel{display:block}.statusMode #friendsPanel,.statusMode #thread,.statusMode #deviceHint{display:none!important}.createChoices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}header .row{gap:5px}header button{font-size:12px;padding:7px}#circle .box,#create .box{border-radius:16px}button:focus-visible{outline:2px solid #c4f957;outline-offset:2px}</style></head>
 <body class="musicMode">
-<header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><div class="row"><button id="newClip" aria-label="Create reel">＋</button><button id="account">Account</button></div></header>
-<nav aria-label="Explore VYBE">
-<button data-tab="feed">Reels</button>
-<button data-tab="search">Search</button>
-<button data-tab="library">Library</button>
-<button data-tab="circle">Circle</button>
-<button data-tab="music" aria-current="page">Home</button>
-</nav>
+<header><div class="brand"><i aria-hidden="true"></i>VY<b>BE</b></div><div class="row"><button id="newClip" aria-label="Create reel">＋</button><button id="peopleTop">People</button><button id="activityTop" aria-label="Activity">Activity</button><button id="account">Account</button></div></header>
+<nav aria-label="Explore VYBE"><button data-tab="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3h3m12 1a3 3 0 1 1-3-3h3"/></svg>Music</button><button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Reels</button><button data-tab="create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7v10M7 12h10"/></svg>Create</button><button data-tab="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="8 4"/></svg>Status</button><button data-tab="circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg>Chats</button></nav>
 <main>
 <p id="notice" role="status"></p>
 <section id="watch" hidden>
@@ -113,7 +107,7 @@ body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{backgr
 <button id="refresh">↻ Refresh</button>
 </section>
 <section id="create" hidden>
-<h1>Drop Studio</h1>
+<h1>Create</h1><div class="createChoices"><button id="createStatus">Post a status</button><button id="createPlaylist">Create a playlist</button></div><h2>Create a reel</h2>
 <p>Only approved clips appear in the invite-only feed. A reviewer checks the video, caption and soundtrack first.</p>
 <form id="composer" class="box">
 <label for="pick">Pick a clip</label>
@@ -135,11 +129,11 @@ body{background:var(--bg)}header{padding-top:env(safe-area-inset-top)}nav{backgr
 <button class="primary" id="publish">Submit for review</button>
 </form>
 </section>
-<section id="circle" hidden><h1>Your circle.</h1><p>Connect by private invite code to chat and share 24-hour reel statuses.</p>
+<section id="circle" hidden><h1 id="circleHeading">Chats</h1><p id="circleIntro">Your private conversations.</p>
 <button id="signCircle">My account</button><button id="socialProfile">Edit profile</button><button id="socialDiscover">Discover people</button><button id="socialActivity">Activity</button>
 <div class="box" id="join" hidden><label for="alias">Pick a nickname</label><input id="alias" maxlength="24" placeholder="lowercase letters, numbers or underscores"><button id="joinBtn" class="primary">Join Circle on this device</button><p>Keep this browser’s data. Your message key is saved here.</p></div>
-<div id="socialPanel" hidden><div class="box"><h2>Status</h2><p>Choose + Status on any reel. Only accepted friends can see your current status.</p><div id="stories"></div></div>
-<div class="box"><h2>Friends</h2><button id="showCode">Show / hide my invite code</button><input id="code" readonly hidden aria-label="My invite code"><button id="rotateCode">Replace code</button>
+<div id="socialPanel" hidden><div class="box" id="statusPanel"><h2>Status</h2><p>Choose + Status on any reel. Only accepted friends can see your current status.</p><div id="stories"></div></div>
+<div class="box" id="friendsPanel"><h2>Connections</h2><button id="showCode">Show / hide my invite code</button><input id="code" readonly hidden aria-label="My invite code"><button id="rotateCode">Replace code</button>
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><button id="inviteBtn">Send request</button><div id="contacts"></div></div>
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
@@ -202,7 +196,7 @@ function wire(video){
  });
 }
 function switchTab(next){
- circle.close();$('circle').hidden=next!=='circle';if(next==='circle')circle.open();
+ circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';$('circleIntro').textContent=next==='status'?'Updates from your connections.':'Your private conversations.';if(socialMode)circle.open();
  stopClips();request++;tab=next;note('');
  $('watch').hidden=!['feed','hot'].includes(next);
  $('create').hidden=next!=='create';
@@ -218,7 +212,7 @@ function switchTab(next){
 document.querySelector('nav').onclick=e=>{
  const b=e.target.closest("button[data-tab]");if(b)switchTab(b.dataset.tab);
 };
-$('newClip').onclick=()=>switchTab('create');
+$('newClip').onclick=()=>switchTab('create');$('createStatus').onclick=()=>switchTab('status');$('createPlaylist').onclick=()=>switchTab('library');
 $('account').onclick=()=>{
  switchTab('music');
  const frame=$('player');
@@ -441,13 +435,13 @@ $('composer').onsubmit=async e=>{
 const social=mountSocial({db,member:requireMember});
 $("socialProfile").onclick=()=>social.profile();
 $("socialDiscover").onclick=()=>social.discover();
-$("socialActivity").onclick=()=>social.activity();
+$("socialActivity").onclick=()=>social.activity();$("peopleTop").onclick=()=>social.discover();$("activityTop").onclick=()=>social.activity();
 const circle=mountCircle({db,member:requireMember,watch:id=>{location.hash='reel='+encodeURIComponent(id);switchTab('feed')},notice:note,login:()=>$('account').click()});
 let circleSession='';
 db.auth.onAuthStateChange((event,session)=>{
  const next=session?.user?.id||'';
- if(next!==circleSession){circleSession=next;circle.close();if(next&&tab==='circle')setTimeout(()=>circle.open(),0)}
- if(event==='SIGNED_OUT'){circle.close();if(tab==='circle')note('Sign in to open Circle.')}
+ if(next!==circleSession){circleSession=next;circle.close();if(next&&['circle','status'].includes(tab))setTimeout(()=>circle.open(),0)}
+ if(event==='SIGNED_OUT'){circle.close();if(['circle','status'].includes(tab))note('Sign in to open Circle.')}
  if(event==='SIGNED_OUT'||event==='SIGNED_IN'){
   clearCards();request++;
   if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
