@@ -4,334 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111213">
-<title>VYBE Music 5.2</title>
-<style>
-:root{
- --bg:#0b0912;--panel:#20182c;
- --purple:#bd91ff;--muted:#aaa2b7
-}
-*{box-sizing:border-box}
-body{
- margin:0;background:var(--bg);color:white;
- font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;
- padding-bottom:155px
-}
-button,input,select{font:inherit}
-button{border:0;color:inherit;cursor:pointer}
-header{
- padding:24px 20px;
- background:linear-gradient(145deg,#49237d,#0b0912)
-}
-.logo{font-size:29px;font-weight:900;letter-spacing:2px}
-.logo span{color:var(--purple)}
-small,.muted{color:var(--muted)}
-main{padding:0 18px;max-width:850px;margin:auto}
-h2{font-size:21px;margin:27px 0 14px}
-.hidden{display:none!important}
-.hero{
- margin-top:15px;padding:28px 23px;border-radius:24px;
- background:linear-gradient(125deg,#8241ed,#32194e)
-}
-.hero h1{font-size:30px;margin:12px 0}
-.hero p{line-height:1.5}
-.primary{
- background:#a66dff;border-radius:28px;
- padding:13px 22px;font-weight:700
-}
-.chips{display:flex;gap:9px;overflow-x:auto;padding:5px 0}
-.chips button,.pill{
- background:#32263f;border-radius:23px;
- padding:11px 15px;white-space:nowrap
-}
-.grid{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- gap:13px
-}
-.card{
- background:#1c1626;border-radius:18px;
- padding:11px;text-align:left;min-width:0
-}
-.art{
- aspect-ratio:1;border-radius:13px;
- display:grid;place-items:center;font-size:54px;
- background:linear-gradient(135deg,#8444d8,#ce579c)
-}
-.card:nth-child(even) .art{
- background:linear-gradient(135deg,#1c7285,#7141b5)
-}
-.card h3{
- font-size:15px;margin:10px 0 4px;
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis
-}
-.card p{font-size:12px;color:var(--muted);margin:0}
-.track{
- display:flex;align-items:center;gap:9px;
- padding:11px 0;border-bottom:1px solid #30283b
-}
-.cover{
- width:51px;height:51px;flex-shrink:0;
- border-radius:11px;background:linear-gradient(135deg,#7338b8,#b74b9b);
- display:grid;place-items:center;font-size:25px
-}
-.details{flex:1;min-width:0;cursor:pointer}
-.details b,.details small{
- display:block;white-space:nowrap;
- overflow:hidden;text-overflow:ellipsis
-}
-.details small{margin-top:5px;font-size:12px}
-.iconbtn{background:transparent;font-size:21px;padding:5px}
-.selected{color:#e0b9ff!important}
-.searchbox,select,.authinput{
- width:100%;background:#251e31;color:white;
- border:1px solid #4b3b60;border-radius:13px;
- padding:13px;font-size:16px
-}
-.filters{
- display:grid;grid-template-columns:1fr 1fr;
- gap:9px;margin:13px 0
-}
-.playlist{
- background:var(--panel);padding:15px;
- border-radius:14px;margin:10px 0
-}
-.playlisthead{
- display:flex;justify-content:space-between;
- align-items:center;gap:8px
-}
-.playlist h3{margin:0;font-size:16px}
-.playlist small{display:block;margin-top:5px}
-.empty{color:var(--muted);padding:12px 0}
-.notice{
- font-size:12px;line-height:1.6;
- color:#a49ab2;margin:30px 0
-}
-.mini{
- position:fixed;
- bottom:calc(68px + env(safe-area-inset-bottom));
- left:9px;right:9px;max-width:830px;margin:auto;
- background:#352447;border:1px solid #63477e;
- border-radius:15px;padding:9px 11px;z-index:10
-}
-.minirow{display:flex;align-items:center;gap:8px}
-.miniart{
- width:43px;height:43px;border-radius:9px;
- background:linear-gradient(130deg,#8645dd,#b34e98);
- display:grid;place-items:center;font-size:23px
-}
-.miniinfo{flex:1;min-width:0;cursor:pointer}
-.miniinfo b,.miniinfo small{
- display:block;overflow:hidden;
- text-overflow:ellipsis;white-space:nowrap
-}
-.miniinfo b{font-size:13px}
-.miniinfo small{font-size:11px;margin-top:4px}
-.minibtn{background:none;font-size:22px;padding:5px}
-.minibar{
- height:3px;background:#705786;
- border-radius:4px;margin-top:9px;overflow:hidden
-}
-.minifill{height:100%;background:#d6b0ff;width:0}
-nav{
- position:fixed;bottom:0;left:0;right:0;
- background:#17121f;z-index:11;
- display:flex;justify-content:space-around;
- padding:11px 0 calc(12px + env(safe-area-inset-bottom))
-}
-nav button{background:none;color:#aaa;font-size:11px}
-nav button.active{color:var(--purple)}
-nav span{display:block;font-size:23px;margin-bottom:4px}
-.nowplaying{
- position:fixed;inset:0;z-index:30;
- background:linear-gradient(165deg,#4b2775,#24182f 48%,#100d19);
- overflow-y:auto;
- padding:calc(20px + env(safe-area-inset-top)) 25px
- calc(25px + env(safe-area-inset-bottom))
-}
-.nowtop{
- display:flex;justify-content:space-between;align-items:center
-}
-.nowtop button{background:none;font-size:27px}
-.bigart{
- width:min(75vw,330px);aspect-ratio:1;
- border-radius:22px;margin:32px auto 26px;
- background:linear-gradient(135deg,#8845d5,#d35b9d);
- display:grid;place-items:center;font-size:115px
-}
-.songhead{display:flex;align-items:center;gap:12px}
-.songhead>div{flex:1;min-width:0}
-.songhead h2{margin:0 0 7px}
-.songhead p{margin:0;color:#c9bad5}
-.songhead button{background:none;font-size:30px}
-#progress{
- width:100%;accent-color:#d6adff;
- margin:28px 0 5px
-}
-.times{
- display:flex;justify-content:space-between;
- font-size:12px;color:#c8b8d6
-}
-.bigcontrols{
- display:flex;justify-content:space-between;
- align-items:center;margin:25px 0
-}
-.bigcontrols button{background:none;font-size:27px;padding:8px}
-.bigcontrols .mainplay{
- width:68px;height:68px;border-radius:50%;
- background:white;color:#2b1743;font-size:30px
-}
-.playerbottom{
- display:flex;justify-content:space-between;gap:10px
-}
-.playerbottom button{
- background:#ffffff16;border-radius:22px;
- padding:11px 14px;font-size:13px
-}
-.modal{
- position:fixed;inset:0;background:#000b;
- z-index:40;display:flex;align-items:flex-end
-}
-.sheet{
- width:100%;max-height:80vh;overflow-y:auto;
- background:#251b33;border-radius:25px 25px 0 0;
- padding:22px 18px calc(28px + env(safe-area-inset-bottom))
-}
-.sheet .close{float:right;background:none;font-size:25px}
-.sheet h2{margin:0 0 16px}
-.sheetitem{
- display:block;width:100%;text-align:left;
- padding:15px;background:#362744;
- border-radius:12px;margin:8px 0
-}
-.accountbtn{
- margin-top:16px;background:#ffffff20;
- border:1px solid #ffffff40;
- padding:10px 16px;border-radius:22px;font-size:13px
-}
-.authscreen{
- position:fixed;inset:0;z-index:50;
- background:linear-gradient(155deg,#49217c,#0b0912 60%);
- overflow-y:auto;padding:35px 24px;
- display:flex;align-items:center;justify-content:center
-}
-.authcard{width:100%;max-width:420px}
-.authcard h1{font-size:32px;margin:15px 0}
-.authcard p{color:#c6b9d2;line-height:1.6}
-.authinput{margin:8px 0}
-.authaction{width:100%;margin:15px 0}
-.authlink{
- background:none;color:#d5b4ff;
- text-decoration:underline;padding:9px
-}
-.autherror{color:#ffb6c4;font-size:13px;line-height:1.5}
-.authsuccess{color:#a5f0c3;font-size:13px;line-height:1.5}
-.accountpanel{
- background:#21182e;border-radius:18px;
- padding:20px;margin-top:20px
-}
-.accountpanel p{overflow-wrap:anywhere}
-@media(min-width:650px){
- .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-}
-:root{
- --bg:#111213;--panel:#202224;--purple:#d6ff57;--muted:#b6b7b3;
- --ink:#141615;--line:#383a3a;--lime:#d6ff57;--paper:#f3f3ed;
- color-scheme:dark
-}
-body{color:var(--paper);font-family:Inter,"Helvetica Neue",Arial,sans-serif}
-header,main{max-width:1024px;margin:auto}
-header{
- display:flex;align-items:center;justify-content:space-between;
- padding:22px clamp(18px,4vw,42px);background:none
-}
-main{padding:0 clamp(18px,4vw,42px)}
-.logo{display:flex;align-items:center;gap:7px;font-size:32px;font-weight:950;letter-spacing:-2.8px;font-style:italic}
-.logo span{align-self:flex-end;font:700 10px/1.7 ui-monospace,monospace;letter-spacing:.08em;color:var(--lime)}
-.accountbtn,.pill,.chips button{
- border:1px solid var(--line);background:#222424;border-radius:12px
-}
-.accountbtn{margin:0;padding:10px 15px;font-weight:700}
-.hero{
- position:relative;isolation:isolate;overflow:hidden;background:var(--lime);
- color:var(--ink);margin:2px 0 0;border-radius:22px;
- padding:clamp(24px,5vw,52px);min-height:clamp(220px,31vw,325px);
- display:flex;flex-direction:column;justify-content:center;align-items:flex-start
-}
-.hero h1{
- position:relative;z-index:1;margin:0;
- font-size:clamp(49px,8vw,96px);line-height:.86;letter-spacing:-.082em;
- font-weight:950
-}
-.hero h1 em{font-family:Georgia,serif;font-weight:normal;letter-spacing:-.085em}
-.record{
- pointer-events:none;position:absolute;z-index:-1;
- width:56%;aspect-ratio:1;right:-9%;top:50%;transform:translateY(-46%);
- border:2px solid #262927;border-radius:50%;
- background:repeating-radial-gradient(circle,transparent 0 2px,#eceee52b 2.5px,transparent 3.4px),
- conic-gradient(from 22deg,#141717,#5b605e 15%,#171a19 28%,#242828 47%,#727674 60%,#151817 77%,#353a39);
- box-shadow:-8px 12px 0 #15221122
-}
-.record::before,.record::after{content:"";position:absolute;inset:32%;border-radius:50%}
-.record::before{background:linear-gradient(120deg,#b2a3ff,#ebceff 67%,#b8a2f1);border:2px solid #131513}
-.record::after{inset:48.4%;background:var(--lime);border:1px solid #222}
-.primary{background:var(--lime);color:var(--ink);border-radius:12px}
-.hero .primary{margin-top:22px;background:var(--ink);color:var(--paper)}
-h2{font-weight:800;letter-spacing:-.055em;font-size:clamp(22px,3vw,28px)}
-.chips{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
-.chips button{text-align:left;padding:15px;font-weight:750;border-radius:14px}
-.chips button:nth-child(1){color:#c7baff}
-.chips button:nth-child(2){color:#ffba95}
-.chips button:nth-child(3){color:#a6dff2}
-.chips button:nth-child(4){color:var(--lime)}
-.empty{padding:16px 18px;background:#1b1d1e;border:1px solid #303233;border-radius:13px;margin:0;line-height:1.5}
-.grid>.empty{grid-column:1/-1}
-.track{border-color:var(--line)}
-.card,.playlist,.accountpanel{background:var(--panel);border:1px solid var(--line)}
-.art,.cover,.miniart,.bigart{background:linear-gradient(130deg,#aa9af7,#493b73)}
-.searchbox,select,.authinput{background:#17191a;border-color:#454846}
-select{min-width:0}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b8a9fb;outline-offset:3px}
-nav{
- width:min(440px,calc(100% - 24px));margin:auto;
- bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;
- border:1px solid #434643;background:#252827;
- border-radius:20px;box-shadow:0 8px 32px #0005
-}
-nav button{flex:1;border-radius:14px;padding:6px 0;color:#c2c6be;font-weight:650}
-nav span{font-size:20px;line-height:1.1;margin-bottom:3px}
-nav button.active{background:var(--lime);color:var(--ink)}
-.mini{background:#282a29;border-color:var(--line);bottom:calc(83px + env(safe-area-inset-bottom))}
-.minifill{background:var(--lime)}
-.nowplaying,.authscreen{background:var(--bg)}
-.authscreen{background:radial-gradient(ellipse at 80% 0,#39332d,transparent 52%),var(--bg)}
-.authcard{background:#202222;border:1px solid #444743;border-radius:24px;padding:clamp(20px,4vw,36px)}
-.authcard>.authlink{padding:0;margin-bottom:24px}
-.authcard h1{font-size:clamp(36px,6vw,48px);line-height:1;letter-spacing:-.065em}
-.authcard p,.songhead p,.times{color:var(--muted)}
-.authcard .autherror{color:#ffb6c4}
-.authcard .authsuccess{color:#a5f0c3}
-.authlink{color:var(--lime)}
-.sheet,.sheetitem{background:#242726}
-.sheetitem{background:#353936}
-#progress{accent-color:var(--lime)}
-.selected{color:var(--lime)!important}
-.bigcontrols .mainplay{background:var(--lime);color:var(--ink)}
-@media(max-width:530px){
- .chips{grid-template-columns:1fr 1fr;gap:8px}
- .chips button{padding:12px 14px}
- .record{width:65%;right:-22%}
- .authscreen{padding:18px}
-}
-@media(hover:hover){
- .chips button:hover,.accountbtn:hover,.pill:hover{border-color:#8b9185}
- nav button:not(.active):hover{background:#343836}
-}
-
-:root{--bg:#101012;--panel:#202026;--lime:#ceff43;--line:#38383f}body{background:var(--bg)}.hero{background:linear-gradient(125deg,#6540a5,#25203e);color:#fff;min-height:210px;padding:24px}.hero h1{font-size:clamp(42px,9vw,70px)}.hero .primary{background:var(--lime);color:#101012}.record{opacity:.8}.card,.playlist,.accountpanel{border-radius:16px}.chips button{background:#24242b}.embedded>header,.embedded>nav{display:none}.embedded{padding-bottom:88px}.embedded .mini{bottom:8px}.embedded main{padding:12px 16px 16px}.embedded .nowplaying,.embedded .authscreen{padding-bottom:16px}.embedded .hero{margin-top:0}.embedded .grid{gap:10px}
-</style>
-<style>body,button,input,textarea,select{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body.embedded{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:0!important;margin:0}body.embedded main{flex:1;min-height:0;overflow-y:auto;width:100%;box-sizing:border-box;padding:12px 16px!important}body.embedded .mini{position:static!important;flex:none;width:100%;max-width:none;margin:0;border-radius:0;border-width:1px 0 0;background:#202623;box-sizing:border-box}body.embedded .mini[hidden]{display:none!important}body.embedded main h2{font-size:20px}body.embedded .hero h1{font-size:clamp(30px,7vw,48px)}.musicTools{display:flex;gap:8px;margin-bottom:12px}.musicTools button{flex:1;font-size:13px;padding:10px}.embedded .musicTools{flex:none;padding:8px 16px;margin:0}.miniinfo b{font-size:14px}.miniinfo small{font-size:12px}</style><link rel="stylesheet" href="premium.css?v=12">
+<meta name="theme-color" content="#f4f5f7">
+<title>VYBE Music</title>
+<link rel="stylesheet" href="premium.css?v=13">
 </head>
-<body>
+<body class="music">
 <script>if(new URLSearchParams(location.search).get("embedded")==="1"&&window.parent!==window)document.body.classList.add("embedded");</script>
 
 <header>
@@ -343,40 +20,38 @@ onclick="openAccount()">Account</button>
 </div>
 </header>
 
-<div class="musicTools"><button onclick="showTab('home')">Music</button><button onclick="showTab('search')">Search</button><button onclick="showTab('library')">Library</button></div><main>
+<nav class="musicTools" aria-label="Music sections">
+<button data-music-tab="home" onclick="showTab('home')">Home</button>
+<button data-music-tab="search" onclick="showTab('search')">Search</button>
+<button data-music-tab="library" onclick="showTab('library')">Library</button>
+</nav><main>
 <section id="home">
 <div class="hero">
 <div class="record" aria-hidden="true"></div>
-<h1>Feel the<br><em>rhythm.</em></h1>
-<button id="startListening" class="primary" onclick="playSong(0)">▶ Start Listening</button>
+<h1>Music</h1>
+<button id="startListening" class="primary" onclick="playSong(0)">Play featured</button>
 </div>
-
-<h2>Explore your mood</h2>
-<div class="chips">
-<button onclick="filterMood('Chill')">🌙 Chill</button>
-<button onclick="filterMood('Energy')">⚡ Energy</button>
-<button onclick="filterMood('Dream')">✨ Dream</button>
-<button onclick="filterMood('All')">🎵 All Music</button>
+<div class="chips" aria-label="Browse by mood">
+<button onclick="filterMood('Chill')">Chill</button>
+<button onclick="filterMood('Energy')">Energy</button>
+<button onclick="filterMood('Dream')">Dream</button>
+<button onclick="filterMood('All')">All tracks</button>
 </div>
-
-<h2>Featured Tracks</h2>
+<h2>Featured</h2>
 <div id="featured" class="grid"></div>
-<h2>Recently Played</h2>
-<div id="recent"></div>
+<div id="recentSection" hidden><h2>Recently played</h2><div id="recent"></div></div>
 </section>
 
 <section id="search" class="hidden">
-<h2>Search Music</h2>
+<h1 class="musicHeading">Search</h1>
 <input class="searchbox" id="query" type="search"
-placeholder="Songs, artists, albums or genres..."
+aria-label="Search music" placeholder="Songs, artists, albums"
 oninput="renderSearch()">
-<h2>Results</h2>
 <div id="results"></div>
 </section>
 
 <section id="discover" class="hidden">
-<h2>Music Catalogue</h2>
-<p class="muted">Browse genres, artists and albums.</p>
+<h1 class="musicHeading">Catalogue</h1>
 
 <div class="filters">
 <select id="genreFilter" onchange="renderCatalogue()"></select>
@@ -401,12 +76,12 @@ oninput="renderSearch()">
 </section>
 
 <section id="library" class="hidden">
-<h2>Your Library</h2>
-<p class="muted" id="libraryStatus">Your personal music library.</p>
-<button class="primary" onclick="createPlaylist()">＋ Create Playlist</button>
-<h2>My Playlists</h2>
+<h1 class="musicHeading">Library</h1>
+<p class="muted" id="libraryStatus" role="status"></p>
+<button class="primary" onclick="createPlaylist()">New playlist</button>
+<h2>Playlists</h2>
 <div id="playlists"></div>
-<h2>Liked Songs</h2>
+<h2>Liked songs</h2>
 <div id="likes"></div>
 </section>
 
@@ -414,22 +89,23 @@ oninput="renderSearch()">
 
 <div id="miniPlayer" class="mini">
 <div class="minirow">
-<button class="miniart" id="miniArt"
+<button class="miniart" id="miniArt" aria-label="Now playing"
 onclick="openNowPlaying()">♫</button>
-<div class="miniinfo" onclick="openNowPlaying()">
+<button class="miniinfo" onclick="openNowPlaying()">
 <b id="miniTitle">Choose a song</b>
 <small id="miniArtist">VYBE Music</small>
+</button>
+<button class="minibtn" aria-label="Previous track" onclick="previous()">⏮</button>
+<button class="minibtn" id="miniPlay" aria-label="Play" onclick="togglePlay()">▶</button>
+<button class="minibtn" aria-label="Next track" onclick="next()">⏭</button>
 </div>
-<button class="minibtn" onclick="previous()">⏮</button>
-<button class="minibtn" id="miniPlay" onclick="togglePlay()">▶</button>
-<button class="minibtn" onclick="next()">⏭</button>
-</div>
-<div class="minibar" onclick="openNowPlaying()">
+<p id="playbackNotice" class="playbackNotice" role="status"></p>
+<div class="minibar" aria-hidden="true">
 <div class="minifill" id="miniFill"></div>
 </div>
 </div>
 
-<nav>
+<nav class="standaloneNav" aria-label="Music navigation">
 <button class="active" onclick="showTab('home',this)">
 <span>⌂</span>Home</button>
 <button onclick="showTab('search',this)">
@@ -442,9 +118,9 @@ onclick="openNowPlaying()">♫</button>
 
 <div id="nowPlaying" class="nowplaying hidden">
 <div class="nowtop">
-<button onclick="closeNowPlaying()">⌄</button>
+<button aria-label="Close now playing" onclick="closeNowPlaying()">⌄</button>
 <small>NOW PLAYING</small>
-<button onclick="choosePlaylist(current)">＋</button>
+<button aria-label="Add to playlist" onclick="choosePlaylist(current)">＋</button>
 </div>
 
 <div class="bigart" id="bigArt">♫</div>
@@ -453,10 +129,10 @@ onclick="openNowPlaying()">♫</button>
 <h2 id="fullTitle">Choose a song</h2>
 <p id="fullArtist">VYBE Music</p>
 </div>
-<button id="fullHeart" onclick="like(current)">♡</button>
+<button aria-label="Like track" id="fullHeart" onclick="like(current)">♡</button>
 </div>
 
-<input id="progress" type="range" min="0" max="100"
+<input aria-label="Playback position" id="progress" type="range" min="0" max="100"
 value="0" oninput="seek(this.value)">
 
 <div class="times">
@@ -465,14 +141,15 @@ value="0" oninput="seek(this.value)">
 </div>
 
 <div class="bigcontrols">
-<button id="shuffleBtn" onclick="toggleShuffle()">⇄</button>
-<button onclick="previous()">⏮</button>
-<button class="mainplay" id="fullPlay"
+<button aria-label="Shuffle" id="shuffleBtn" onclick="toggleShuffle()">⇄</button>
+<button aria-label="Previous track" onclick="previous()">⏮</button>
+<button class="mainplay" id="fullPlay" aria-label="Play"
 onclick="togglePlay()">▶</button>
-<button onclick="next()">⏭</button>
-<button id="repeatBtn" onclick="toggleRepeat()">↻</button>
+<button aria-label="Next track" onclick="next()">⏭</button>
+<button aria-label="Repeat" id="repeatBtn" onclick="toggleRepeat()">↻</button>
 </div>
 
+<p id="fullPlaybackNotice" class="playbackNotice" role="status"></p>
 <div class="playerbottom">
 <button onclick="choosePlaylist(current)">＋ Playlist</button>
 <button onclick="showLicence(current)">ⓘ Track Info</button>
@@ -485,7 +162,7 @@ Repeat off
 <div id="modal" class="modal hidden"
 onclick="if(event.target===this)closeModal()">
 <div class="sheet">
-<button class="close" onclick="closeModal()">✕</button>
+<button aria-label="Close" class="close" onclick="closeModal()">✕</button>
 <div id="modalContent"></div>
 </div>
 </div>
@@ -494,13 +171,13 @@ onclick="if(event.target===this)closeModal()">
 <div class="authcard">
 <button class="authlink" onclick="closeAuth()">← Back to music</button>
 <div class="logo">VYBE<span> MUSIC</span></div>
-<h1 id="authHeading">Welcome back.</h1>
-<p id="authDescription">Sign in to access your music library.</p>
+<h1 id="authHeading">Sign in</h1>
+<p id="authDescription"></p>
 
 <form id="authForm" onsubmit="submitAuth(event)">
-<input class="authinput" id="authEmail" type="email"
+<input class="authinput" id="authEmail" type="email" aria-label="Email address"
 placeholder="Email address" autocomplete="email" required>
-<input class="authinput" id="authPassword" type="password"
+<input class="authinput" id="authPassword" type="password" aria-label="Password"
 placeholder="Password" minlength="6" autocomplete="current-password" required>
 <button class="primary authaction" id="authSubmit"
 type="submit">Sign In</button>
@@ -707,41 +384,54 @@ function syncPlayer(){
 async function playSong(i){
  if(!valid(i))return;
  const request=++playbackRequest, track=songs[i];
+ playbackFeedback('');
  let url=track.url;
  if(track.path){
   if(!user)return openAuth('signin');
   const {data,error}=await db.storage.from('vybe-music').createSignedUrl(track.path,300);
   if(request!==playbackRequest)return;
-  if(error||!data?.signedUrl)return alert('Track unavailable or streaming rights expired.');
+  if(error||!data?.signedUrl)return playbackFeedback('Track unavailable.');
   url=data.signedUrl;
  }
  if(request!==playbackRequest)return;
  current=i;started=true;
  audio.src=url;
- recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
- save();
  $('progress').value=0;
  $('miniFill').style.width='0%';
  $('elapsed').textContent='0:00';
  $('duration').textContent='0:00';
- syncPlayer();render();
- audio.play().catch(()=>{
-  updateButton();
-  alert('Unable to play this track. Check your internet connection.');
- });
+ syncPlayer();
+ try{
+  await audio.play();
+ }catch{
+  if(request===playbackRequest){updateButton();playbackFeedback('This track couldn’t play. Try another track.');}
+  return;
+ }
+ if(request!==playbackRequest)return;
+ recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
+ save();
+ renderRecent();
+}
+
+function playbackFeedback(message){
+ $('playbackNotice').textContent=message;
+ $('fullPlaybackNotice').textContent=message;
 }
 
 function togglePlay(){
  if(!started)return playSong(0);
  if(audio.paused){
-  audio.play().catch(()=>alert('Playback unavailable'));
+  playbackFeedback('');
+  audio.play().catch(()=>playbackFeedback('Playback unavailable.'));
  }else audio.pause();
 }
 
 function updateButton(){
  const symbol=audio.paused?'▶':'⏸';
- $('miniPlay').textContent=symbol;
- $('fullPlay').textContent=symbol;
+ for(const id of ['miniPlay','fullPlay']){
+  $(id).textContent=symbol;
+  $(id).setAttribute('aria-label',audio.paused?'Play':'Pause');
+ }
 }
 
 function next(){
@@ -812,31 +502,34 @@ function closeNowPlaying(){
 
 function trackRow(s,i,add=true){
  return `<div class="track">
- <button class="cover" onclick="playSong(${i})">${s.emoji}</button>
- <div class="details" onclick="playSong(${i})">
+ <button class="cover" aria-label="Play ${esc(s.title)}" onclick="playSong(${i})">${s.emoji}</button>
+ <button class="details" onclick="playSong(${i})">
  <b>${esc(s.title)}</b>
- <small>${esc(s.artist)} · ${esc(s.genre)}</small></div>
+ <small>${esc(s.artist)} · ${esc(s.genre)}</small></button>
  <button class="iconbtn ${favourites.includes(i)?'selected':''}"
- onclick="like(${i})">${favourites.includes(i)?'♥':'♡'}</button>
+ aria-pressed="${favourites.includes(i)}" aria-label="${favourites.includes(i)?'Remove from liked songs':'Like track'}" onclick="like(${i})">${favourites.includes(i)?'♥':'♡'}</button>
  ${add?`<button class="iconbtn"
- onclick="choosePlaylist(${i})">＋</button>`:''}
- <button class="iconbtn" onclick="showLicence(${i})">ⓘ</button>
+ aria-label="Add to playlist" onclick="choosePlaylist(${i})">＋</button>`:''}
+ <button class="iconbtn" aria-label="Track and licence information" onclick="showLicence(${i})">ⓘ</button>
  </div>`;
+}
+
+function renderRecent(){
+ $('recentSection').hidden=!recent.length;
+ $('recent').innerHTML=recent.map(i=>trackRow(songs[i],i)).join('');
 }
 
 function render(){
  $('startListening').hidden=!songs.length;
  $('miniPlayer').hidden=!songs.length;
- $('featured').innerHTML=songs.map((s,i)=>`
+ $('featured').innerHTML=songs.slice(0,6).map((s,i)=>`
  <button class="card" onclick="playSong(${i})">
- <div class="art">${s.emoji}</div>
+ <div class="art">${s.artwork?'<img src="'+esc(s.artwork)+'" alt="" width="240" height="189">':s.emoji}</div>
  <h3>${esc(s.title)}</h3>
  <p>${esc(s.artist)}</p></button>`).join('') ||
  '<p class="empty">No songs in the catalogue yet.</p>';
 
- $('recent').innerHTML=recent.length?
- recent.map(i=>trackRow(songs[i],i)).join(''):
- '<p class="empty">Play a song to see it here.</p>';
+ renderRecent();
 
  $('likes').innerHTML=favourites.length?
  favourites.map(i=>trackRow(songs[i],i)).join(''):
@@ -851,8 +544,8 @@ function render(){
  </div></div>`).join(''):
  '<p class="empty">No playlists yet.</p>';
 
- renderSearch();
- renderCatalogue();
+ if(!$('search').classList.contains('hidden'))renderSearch();
+ if(!$('discover').classList.contains('hidden'))renderCatalogue();
  syncPlayer();
 }
 
@@ -865,6 +558,7 @@ function like(i){
 
 function renderSearch(){
  const q=$('query').value.toLowerCase().trim();
+ if(!q){$('results').replaceChildren();return}
  const matches=songs.map((s,i)=>({s,i}))
  .filter(x=>[
   x.s.title,x.s.artist,x.s.album,x.s.genre,x.s.mood
@@ -875,21 +569,25 @@ function renderSearch(){
 }
 
 function showTab(id,btn){
- document.querySelectorAll('main section').forEach(
-  x=>x.classList.add('hidden'));
- $(id).classList.remove('hidden');
- document.querySelectorAll('nav button').forEach(
-  x=>x.classList.remove('active'));
- if(btn)btn.classList.add('active');
- if(document.body.classList.contains('embedded')){try{window.parent.document.querySelectorAll('nav button[data-tab]').forEach(b=>{if(b.dataset.tab===(id==='home'||id==='discover'?'music':id))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}catch{}}
+ document.querySelectorAll('main section').forEach(section=>section.classList.toggle('hidden',section.id!==id));
+ document.querySelectorAll('.standaloneNav button').forEach((button,index)=>{
+  button.classList.toggle('active',btn?button===btn:['home','search','discover','library'][index]===id);
+ });
+ document.querySelectorAll('[data-music-tab]').forEach(button=>{
+  const selected=button.dataset.musicTab===(id==='discover'?'home':id);
+  if(selected)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ });
+ if(id==='search')renderSearch();
+ if(id==='discover')renderCatalogue();
+ document.querySelector('main').scrollTop=0;
  window.scrollTo(0,0);
 }
 
 function filterMood(m){
- showTab('discover',document.querySelectorAll('nav button')[2]);
  ['genreFilter','artistFilter','albumFilter','rightsFilter']
  .forEach(id=>$(id).value='All');
- renderCatalogue();
+ showTab('discover');
  const matches=songs.map((s,i)=>({s,i}))
  .filter(x=>m==='All'||x.s.mood===m);
  $('allTracks').innerHTML=matches.map(
@@ -1028,10 +726,10 @@ function openPlaylist(p){
  <p class="muted">${tracks.length} songs</p>`+
  (tracks.length?tracks.map(i=>`
  <div class="track">
- <button class="cover" onclick="playSong(${i})">${songs[i].emoji}</button>
- <div class="details" onclick="playSong(${i})">
+ <button class="cover" aria-label="Play ${esc(songs[i].title)}" onclick="playSong(${i})">${songs[i].emoji}</button>
+ <button class="details" onclick="playSong(${i})">
  <b>${esc(songs[i].title)}</b>
- <small>${esc(songs[i].artist)}</small></div>
+ <small>${esc(songs[i].artist)}</small></button>
  <button class="pill" onclick="removeFromPlaylist(${p},${i})">
  Remove</button></div>`).join(''):
  '<p class="empty">Add songs using ＋ in Discover.</p>')+
@@ -1100,14 +798,14 @@ function closeAuth(){
 function updateAuthScreen(){
  const signup=authMode==='signup';
  $('authHeading').textContent=signup?
- 'Join the VYBE.':'Welcome back.';
+ 'Create account':'Sign in';
  $('authDescription').textContent=signup?
- 'Create your personal music account.':
- 'Sign in to access your music library.';
- $('authSubmit').textContent=signup?'Create Account':'Sign In';
+ 'Confirm your email to activate your account.':
+ '';
+ $('authSubmit').textContent=signup?'Create account':'Sign in';
  $('authSwitch').textContent=signup?
- 'Already have an account? Sign In':
- 'New to VYBE? Create Account';
+ 'Back to sign in':
+ 'Create an account';
  $('authPassword').autocomplete=signup?
  'new-password':'current-password';
  $('authMessage').textContent='';
@@ -1235,7 +933,7 @@ async function deactivateUser(){
    check();
   });
  }
- playbackRequest++;audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.splice(legacyCount);initFilters();
+ playbackRequest++;playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.splice(legacyCount);initFilters();
  user=null;
  cloudReady=false;
  cloudRevision=0;
@@ -1252,14 +950,14 @@ function openAccount(){
   openAuth('signin');
   return;
  }
- openModal(`<h2>👤 My VYBE Account</h2>
+ openModal(`<h2>Account</h2>
  <div class="accountpanel">
  <p><b>Signed in as</b><br>${esc(user.email||user.phone||'VYBE User')}</p>
  <p class="muted">${cloudReady?'Your music library is linked to your account.':'Cloud library not loaded. Reopen the app to retry.'}</p>
  ${user.phone?'':'<p><button class="pill" onclick="linkPhone()">Link mobile number</button></p>'}
  <button class="primary" onclick="retryCloudSave()">
- ☁ Sync Library</button>
- <p><button class="pill" onclick="signOut()">Log Out</button></p>
+ Sync library</button>
+ <p><button class="pill" onclick="signOut()">Sign out</button></p>
  </div>`);
 }
 
@@ -1315,6 +1013,7 @@ async function initAuth(){
 }
 
 initFilters();
+showTab('home');
 render();
 initAuth();
 </script>
