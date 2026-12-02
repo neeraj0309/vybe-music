@@ -13,6 +13,8 @@ const paths = {
   pause: '<path d="M9 5v14m6-14v14" stroke-width="3"/>',
   music: '<path d="M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3"/>',
   remove: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
 

@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="premium.css?v=13">
+<link rel="stylesheet" href="premium.css?v=13.1">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -21,9 +21,21 @@
 <main>
 <p id="notice" role="status"></p>
 <section id="watch" hidden>
-<div class="feedHeader"><h1 id="title">Reels</h1><button class="iconButton" id="refresh" aria-label="Refresh reels" title="Refresh reels"></button></div>
-<div id="feedState"><p id="summary" role="status"></p><button id="feedSignIn" class="primary" hidden>Sign in</button></div>
-<div id="cards" aria-label="Reel feed"></div>
+<div class="feedHeader">
+ <h1>Reels</h1>
+ <div class="feedModes" role="group" aria-label="Reel order">
+  <button id="latest" type="button" aria-pressed="true">Latest</button>
+  <button id="trending" type="button" aria-pressed="false">Trending</button>
+ </div>
+ <button class="iconButton" id="refresh" aria-label="Refresh reels" title="Refresh reels"></button>
+</div>
+<div id="feedState"><p id="summary" role="status"></p></div>
+<div id="cards" tabindex="0" role="region" aria-label="Reel feed"></div>
+<button id="feedSignIn" type="button" hidden>Sign in for community reels</button>
+<div class="feedPager" role="group" aria-label="Move between reels" hidden>
+ <button id="previousReel" class="iconButton" aria-label="Previous reel"></button>
+ <button id="nextReel" class="iconButton" aria-label="Next reel"></button>
+</div>
 </section>
 <section id="create" hidden>
 <h1>Create</h1><div class="createChoices"><button id="createStatus">Post a status</button><button id="createPlaylist">New playlist</button></div>
@@ -63,8 +75,8 @@
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
 <script type="module">
-import {setIcon} from './icons.js';
-import {mountSocial} from './social.js';
+import {icon,setIcon} from './icons.js?v=13.1';
+import {mountSocial} from './social.js?v=13.1';
 import {mountCircle} from './circle.js?v=13';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
@@ -76,11 +88,38 @@ for (const [id, name, label] of [
  ['peopleTop', 'people', 'Find people'],
  ['activityTop', 'activity', 'Activity'],
  ['account', 'account', 'Account'],
- ['refresh', 'refresh', 'Refresh reels']
+ ['refresh', 'refresh', 'Refresh reels'],
+ ['previousReel', 'up', 'Previous reel'],
+ ['nextReel', 'down', 'Next reel']
 ]) setIcon($(id), name, label);
 
 let tab='music',request=0,videoFile=null,previewUrl='',soundUrl='',classifier=null;
 const attached=new Map();
+const feed=$('cards');
+const reelPager=document.querySelector('.feedPager');
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function moveReel(direction){
+ const index=Math.round(feed.scrollTop/feed.clientHeight)+direction;
+ feed.children[index]?.scrollIntoView({block:'start',behavior:reduceMotion.matches?'instant':'smooth'});
+}
+$('previousReel').onclick=()=>moveReel(-1);
+$('nextReel').onclick=()=>moveReel(1);
+$('latest').onclick=()=>{if(tab!=='feed')switchTab('feed')};
+$('trending').onclick=()=>{if(tab!=='hot')switchTab('hot')};
+feed.addEventListener('keydown',event=>{
+ if(event.target!==feed)return;
+ const direction={ArrowUp:-1,PageUp:-1,ArrowDown:1,PageDown:1}[event.key];
+ if(!direction)return;
+ event.preventDefault();
+ moveReel(direction);
+});
+function syncPager(){
+ const index=Math.round(feed.scrollTop/feed.clientHeight);
+ $('previousReel').disabled=index<=0;
+ $('nextReel').disabled=index>=feed.children.length-1;
+}
+feed.addEventListener('scroll',syncPager,{passive:true});
+
 function prepareVideo(video) {
  if(!video.hasAttribute('src') && video.dataset.source) video.src=video.dataset.source;
 }
@@ -96,7 +135,7 @@ const observer=new IntersectionObserver(entries=>{
   const video=entry.target;
   video.dataset.active=entry.intersectionRatio>=0.6?'yes':'no';
   if(video.dataset.active==='no'){video.pause();continue}
-  if(!$('watch').hidden&&!document.hidden&&video.isConnected&&!video.dataset.userPaused){
+  if(!$('watch').hidden&&!document.hidden&&video.isConnected&&!video.dataset.userPaused&&!document.querySelector('.reelComments[open]')){
    prepareVideo(video);
    video.play().catch(()=>{});
   }
@@ -104,7 +143,7 @@ const observer=new IntersectionObserver(entries=>{
 },{root:$('cards'),threshold:[0,0.6]});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stopClips();return}
- if($('watch').hidden)return;
+ if($('watch').hidden||document.querySelector('.reelComments[open]'))return;
  const video=$('cards').querySelector('video[data-active="yes"]:not([data-user-paused])');
  if(video){prepareVideo(video);video.play().catch(()=>{});}
 });
@@ -148,13 +187,17 @@ function switchTab(next){
  circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';if(socialMode)circle.open();
  stopClips();if(next!=='music'&&next!=='search'&&next!=='library'&&next!=='discover')stopTunes();
  request++;tab=next;note('');
- $('watch').hidden=!['feed','hot'].includes(next);
+ const reelMode=next==='feed'||next==='hot';
+ $('watch').hidden=!reelMode;
+ document.body.classList.toggle('reelMode',reelMode);
+ document.querySelector('meta[name="theme-color"]').content=reelMode?'#121017':'#f4f5f7';
+ if(!reelMode)clearCards();
  $('create').hidden=next!=='create';
  const musicMode=['music','search','library','discover'].includes(next);
  $('music').hidden=!musicMode;
  if(musicMode){const frame=$('player');const section=next==='music'?'home':next;const go=()=>frame.contentWindow.showTab?.(section);if(frame.contentWindow.showTab)go();else frame.addEventListener('load',go,{once:true});}
  for(const btn of document.querySelectorAll('nav button')){
-  if(btn.dataset.tab===(musicMode?'music':next))btn.setAttribute('aria-current','page');
+  if(btn.dataset.tab===(musicMode?'music':reelMode?'feed':next))btn.setAttribute('aria-current','page');
   else btn.removeAttribute('aria-current');
  }
  if(!$('watch').hidden)loadFeed();
@@ -175,7 +218,8 @@ function clearCards(){
   v.pause();observer.unobserve(v);preloadObserver.unobserve(v);attached.delete(v);
   v.removeAttribute('src');v.load();
  }
- $('cards').replaceChildren();$('watch').classList.remove('loaded');
+ feed.replaceChildren();$('watch').classList.remove('loaded');
+ reelPager.hidden=true;
 }
 function reelButton(name,label,action){
  const button=document.createElement('button');
@@ -186,9 +230,11 @@ function reelButton(name,label,action){
 }
 function card(item){
  const el=document.createElement('article');el.id='clip-'+item.id;
+ const canLike=!item.starter&&!item.linked;
  const video=document.createElement('video');
  video.playsInline=true;video.preload='metadata';video.muted=true;
  video.dataset.source=item.videoUrl;
+ if(item.poster)video.poster=item.poster;
  video.onloadedmetadata=()=>video.classList.toggle('vertical',video.videoHeight>video.videoWidth);
  const errorMessage=document.createElement('p');
  errorMessage.className='clipError';errorMessage.hidden=true;
@@ -217,19 +263,41 @@ function card(item){
  preloadObserver.observe(video);
  const caption=document.createElement('p');caption.textContent=item.caption;
  const mood=document.createElement('small');mood.textContent=item.mood;
- const meta=document.createElement('div');meta.className='caption';meta.append(caption,mood);
+ const meta=document.createElement('div');meta.className='caption';
+ if(item.starter){
+  const studio=document.createElement('div');studio.className='studioCredit';
+  studio.append(icon('music'),'VYBE Studio');meta.append(studio);
+ }
+ meta.append(caption,mood);
  const actions=document.createElement('div');actions.className='rail';
- const heart=reelButton('heart','Like reel',async()=>{
+ const heart=reelButton('heart','Like reel',()=>saveLike(!item.liked));
+ const burst=document.createElement('div');
+ burst.className='reelReaction';
+ burst.setAttribute('aria-hidden','true');
+ burst.append(icon('heart'));
+ let reaction;
+ function celebrate(){
+  reaction?.cancel();
+  const frames=reduceMotion.matches?[{opacity:1},{opacity:0}]:[
+   {opacity:0,transform:'scale(.60)'},{opacity:1,transform:'scale(1.12)',offset:.28},
+   {opacity:1,transform:'scale(1)',offset:.6},{opacity:0,transform:'scale(1.2)'}
+  ];
+  reaction=burst.animate(frames,{duration:reduceMotion.matches?240:650});
+ }
+ async function saveLike(liked){
+  if(heart.disabled)return;
+  if(liked===Boolean(item.liked)){if(liked)celebrate();return}
   heart.disabled=true;
+  if(liked)celebrate();
   try{
    const {data}=await db.auth.getSession();
    if(!data.session){note('Sign in to like a reel.');return}
    const table=db.from('vybe_hearts');
-   const {error}=item.liked?await table.delete().eq('clip',item.id).eq('fan',data.session.user.id):await table.insert({clip:item.id});
+   const {error}=liked?await table.insert({clip:item.id}):await table.delete().eq('clip',item.id).eq('fan',data.session.user.id);
    if(error)throw error;
-   item.hearts=Math.max(0,(Number(item.hearts)||0)+(item.liked?-1:1));item.liked=!item.liked;drawHeart();
+   item.hearts=Math.max(0,(Number(item.hearts)||0)+(liked?1:-1));item.liked=liked;drawHeart();
   }catch(e){note(e.message)}finally{heart.disabled=false}
- });
+ }
  heart.className='heartAction';
  function drawHeart(){
   setIcon(heart,'heart',item.liked?'Unlike reel':'Like reel');
@@ -243,12 +311,22 @@ function card(item){
  drawHeart();
  const soundtrack=attached.get(video);
  if(soundtrack)soundtrack.muted=true;
- const playback=reelButton('play','Play reel',()=>{
+ const playback=reelButton('play','Play reel',event=>{
+  if(canLike&&event.detail){tapVideo();return}
   if(video.paused){delete video.dataset.userPaused;prepareVideo(video);video.play().catch(()=>{});}
   else{video.dataset.userPaused='yes';video.pause()}
  });
  playback.className='reelPlayback';
- video.onclick=()=>playback.click();
+ let pendingTap=0;
+ function tapVideo(){
+  if(!canLike){playback.click();return}
+  if(pendingTap){clearTimeout(pendingTap);pendingTap=0;saveLike(true);return}
+  pendingTap=setTimeout(()=>{
+   pendingTap=0;
+   if(video.isConnected&&video.dataset.active==='yes'&&!document.querySelector('.reelComments[open]'))playback.click();
+  },270);
+ }
+ video.onclick=tapVideo;
  video.addEventListener('ended',()=>{
   if(video.dataset.active!=='yes'||document.hidden||$('watch').hidden)return;
   video.currentTime=0;
@@ -276,8 +354,14 @@ function card(item){
    if(e.name!=='AbortError')prompt('Copy reel link',url.href);
   }
  });
- if(!item.starter&&!item.linked)actions.append(heart);
- if(!item.starter)actions.append(reelButton('comment','Comments',()=>social.comments(item.id)));
+ if(canLike)actions.append(heart);
+ if(!item.starter)actions.append(reelButton('comment','Comments',()=>{
+  const resume=!video.paused;
+  video.pause();
+  return social.comments(item.id,()=>{
+   if(resume&&video.isConnected&&video.dataset.active==='yes'&&!document.hidden)video.play().catch(()=>{});
+  });
+ }));
  actions.append(share);
  if(!item.starter)actions.append(reelButton('status','Add reel to status',async()=>{
   try{await circle.status(item.id)}catch(e){note(e.message+' Open Chats to join first.')}
@@ -295,22 +379,56 @@ function card(item){
   await loadFeed();
   if(removed.error)note('Reel removed. Media cleanup needs attention.');
  }));
- el.append(video,meta,actions,playback,errorMessage);
+ const progress=document.createElement('input');
+ progress.type='range';progress.className='reelProgress';progress.min='0';progress.max='1000';progress.value='0';progress.disabled=true;
+ progress.setAttribute('aria-label','Reel playback position');
+ function updateProgress(){
+  progress.disabled=!Number.isFinite(video.duration)||video.duration<=0;
+  if(progress.disabled)return;
+  const time=video.currentTime/video.duration;
+  progress.value=String(Math.round(time*1000));
+  progress.style.setProperty('--played',time*100+'%');
+  const seconds=Math.floor(video.currentTime);
+  progress.setAttribute('aria-valuetext',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
+ }
+ video.addEventListener('loadedmetadata',updateProgress);
+ video.addEventListener('timeupdate',updateProgress);
+ progress.oninput=()=>{
+  if(!progress.disabled){video.currentTime=Number(progress.value)*video.duration/1000;updateProgress()}
+ };
+ el.append(video,meta,actions,playback,errorMessage,burst,progress);
  return el;
 }
 async function requireMember(){
  const {data,error}=await db.auth.getSession();if(error)throw error;
- if(!data.session)throw Error('Sign in to view reels and connect with people.');
+ if(!data.session)throw Object.assign(Error('Sign in to use community features.'),{code:'sign-in-required'});
  const result=await db.from('vybe_pilot_members').select('user_id')
   .eq('user_id',data.session.user.id).maybeSingle();
  if(result.error)throw Error('Community access unavailable. Please contact support.');
  if(!result.data)throw Error('Verify your email to activate community access.');
  return data;
 }
+function appendStudioReels(){
+ for(const song of window.VYBE_TRACKS.filter(track=>track.reel)){
+  feed.append(card({id:song.id,starter:true,videoUrl:song.reel,poster:song.artwork,caption:song.title,mood:song.genre,hearts:0}));
+ }
+}
+function showFeed(target){
+ if(!feed.children.length)return;
+ $('watch').classList.add('loaded');
+ reelPager.hidden=feed.children.length<2;
+ syncPager();
+ if(target){
+  const reel=document.getElementById('clip-'+target);
+  if(reel)reel.scrollIntoView({block:'start'});
+ }
+}
 async function loadFeed(){
  const seq=++request,hot=tab==='hot';
  clearCards();
- $('title').textContent=hot?'Trending':'Reels';
+ $('latest').setAttribute('aria-pressed',String(!hot));
+ $('trending').setAttribute('aria-pressed',String(hot));
+ const target=!hot?new URLSearchParams(location.hash.slice(1)).get('reel'):null;
  $('summary').textContent='Loading reels…';$('feedSignIn').hidden=true;
  try{
  await requireMember();
@@ -327,10 +445,7 @@ async function loadFeed(){
   if(urls.get(row.video))$('cards').append(card({...row,videoUrl:urls.get(row.video),soundUrl:urls.get(row.sound)}));
  }
  if(!hot){
- for(const song of window.VYBE_TRACKS.filter(t=>t.reel)){
-  $('cards').append(card({id:song.id,starter:true,videoUrl:song.reel,caption:song.title+' · '+song.artist,mood:song.genre,hearts:0}));
- }
- const target=new URLSearchParams(location.hash.slice(1)).get('reel');
+ appendStudioReels();
  if(target&&!document.getElementById('clip-'+target)&&/^[0-9a-f-]{36}$/i.test(target)){
   const {data:row}=await db.from('vybe_clips').select('id,caption,mood,video,sound').eq('id',target).eq('approved',true).maybeSingle();
   if(seq!==request)return;
@@ -341,14 +456,21 @@ async function loadFeed(){
    if(links.get(row.video))$('cards').append(card({...row,videoUrl:links.get(row.video),soundUrl:links.get(row.sound),hearts:0,linked:true}));
   }
  }
- if(target)requestAnimationFrame(()=>{const el=document.getElementById('clip-'+target);if(el)el.scrollIntoView({block:'nearest'});else note('This reel is unavailable.')});
  }
- if($('cards').children.length)$('watch').classList.add('loaded');
- else $('summary').textContent='No reels available yet.';
+ if(feed.children.length){
+  showFeed(target);
+  if(target&&!document.getElementById('clip-'+target))note('This reel is unavailable.');
+ }else $('summary').textContent='No reels available yet.';
  }catch(e){
   if(seq!==request)return;
   $('summary').textContent=e.message;
-  $('feedSignIn').hidden=!e.message.startsWith('Sign in');
+  if(e.code==='sign-in-required'){
+   $('feedSignIn').hidden=false;
+   if(!hot){
+    appendStudioReels();showFeed(target);
+    if(target&&!document.getElementById('clip-'+target))note('Sign in to view this community reel.');
+   }
+  }
  }
 
 }
