@@ -1,7 +1,7 @@
 // Pilot device keys stay in IndexedDB. Account switching changes the key namespace.
 export function mountCircle({db,member,watch,notice,login}){
  const $=id=>document.getElementById(id);
- let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0;
+ let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='';
  const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
  const enc=new TextEncoder();
@@ -22,8 +22,8 @@ export function mountCircle({db,member,watch,notice,login}){
    tx.oncomplete=()=>{store.close();yes(value)};tx.onabort=()=>{store.close();no(tx.error)};
   });
  }
- function clearThread(){threadSeq++;peer=null;$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
- function close(){epoch++;open=false;clearThread();uid='';pair=null;profile=null;
+ function clearThread(){threadSeq++;lastThread='';peer=null;$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
+ function close(){epoch++;open=false;lastContacts='';clearThread();uid='';pair=null;profile=null;
   $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
  const action=(label,fn)=>{
   const b=document.createElement('button');b.textContent=label;
@@ -45,23 +45,33 @@ export function mountCircle({db,member,watch,notice,login}){
   if(!profile)return;
   const local=b64(await crypto.subtle.exportKey('raw',pair.publicKey));if(v!==epoch)return;
   $('deviceHint').textContent=local===profile.pub?'Messages use this browser’s device key.':'Open your original browser to read or send encrypted messages.';
-  $('code').value=profile.code;$('contacts').replaceChildren();
-  for(const p of data.links){
-   const act=(label,op)=>action(label,async()=>{await call(op,{peer:p.id});await refresh()});
-   const buttons=[];
-   if(p.state==='friend')buttons.push(action('Message',async()=>{
-    if(local!==profile.pub)throw Error('Open your original browser to use messages.');
-    clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;
-    await history();$('thread').scrollIntoView({block:'start'});
-   }));
-   if(p.state==='incoming')buttons.push(act('Accept','accept'));
-   buttons.push(act(p.state==='friend'?'Remove':'Dismiss','remove'));
-   buttons.push(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
-   buttons.push(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
-   row($('contacts'),p.alias+' · '+p.state,...buttons);
+  $('code').value=profile.code;
+  const contactsRevision=JSON.stringify([local===profile.pub,data.links]);
+  if(contactsRevision!==lastContacts){
+   lastContacts=contactsRevision;
+   $('contacts').replaceChildren();
+   for(const p of data.links){
+    const act=(label,op)=>action(label,async()=>{await call(op,{peer:p.id});await refresh()});
+    const buttons=[];
+    const more=document.createElement('details');more.className='contactOptions';
+    const summary=document.createElement('summary');summary.textContent='More';
+    summary.setAttribute('aria-label','More actions for '+p.alias);
+    more.append(summary);
+    if(p.state==='friend')buttons.push(action('Message',async()=>{
+     if(local!==profile.pub)throw Error('Open your original browser to use messages.');
+     clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;
+     await history();$('thread').scrollIntoView({block:'start'});
+    }));
+    if(p.state==='incoming')buttons.push(act('Accept','accept'));
+    more.append(act(p.state==='friend'?'Remove':'Dismiss','remove'));
+    more.append(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
+    more.append(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
+    row($('contacts'),p.state==='friend'?p.alias:p.alias+' · '+p.state,...buttons,more);
+   }
   }
   if(peer&&!data.links.some(p=>p.id===peer.id&&p.state==='friend'))clearThread();
   $('stories').replaceChildren();
+  $('emptyStatus').hidden=data.statuses.length>0;
   for(const s of data.statuses){
    const buttons=[action('Watch',()=>watch(s.reel))];
    if(s.mine)buttons.push(action('Remove',async()=>{await call('clear_status');await refresh()}));
@@ -75,7 +85,10 @@ export function mountCircle({db,member,watch,notice,login}){
  const aad=(id,from,to)=>enc.encode(JSON.stringify(['vybe-msg-v1',id,from,to]));
  async function history(){
   if(!peer)return;const seq=++threadSeq,p=peer,me=uid,k=pair;
-  const rows=await call('thread',{peer:p.id});const key=await secret(p,k),fragment=document.createDocumentFragment();
+  const rows=await call('thread',{peer:p.id});
+  const revision=JSON.stringify(rows.map(m=>[m.id,m.a,m.envelope]));
+  if(seq!==threadSeq||peer!==p||revision===lastThread)return;
+  const key=await secret(p,k),fragment=document.createDocumentFragment();
   for(const m of rows){
    let body='Message unavailable on this device.';
    try{const [iv,ct]=m.envelope.split('.');
@@ -84,7 +97,7 @@ export function mountCircle({db,member,watch,notice,login}){
    }catch{}
    const bubble=document.createElement('div');bubble.className='chatBubble '+(m.a===me?'mine':'theirs');const name=document.createElement('small');name.textContent=m.a===me?'You':p.alias;const text=document.createElement('div');text.textContent=body;bubble.append(name,text);fragment.append(bubble);
   }
-  if(seq===threadSeq&&peer===p){const h=$('history'),bottom=h.scrollHeight-h.scrollTop-h.clientHeight<70;h.replaceChildren(fragment);if(bottom)h.scrollTop=h.scrollHeight;}
+  if(seq===threadSeq&&peer===p){lastThread=revision;const h=$('history'),bottom=h.scrollHeight-h.scrollTop-h.clientHeight<70;h.replaceChildren(fragment);if(bottom)h.scrollTop=h.scrollHeight;}
  }
  // Bind visible controls with their own busy state.
  function click(id,fn){$(id).onclick=async()=>{const v=epoch;$(id).disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{$(id).disabled=false}}}

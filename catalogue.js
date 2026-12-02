@@ -9,9 +9,10 @@ window.VYBE_TRACKS = [
     "emoji": "\ud83c\udf06",
     "url": "media/baner-afterglow.mp3",
     "reel": "media/baner-afterglow.mp4",
+    "artwork": "media/baner-afterglow.webp",
     "rights": "Cleared",
-    "licence": "Created for the VYBE pilot from synthesized tones and percussion; no external samples.",
-    "credit": "VYBE Studio \u00b7 generated instrumental",
+    "licence": "Original VYBE beta demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
     "reuse": true
   },
   {
@@ -24,9 +25,10 @@ window.VYBE_TRACKS = [
     "emoji": "\ud83c\udf27",
     "url": "media/monsoon-window.mp3",
     "reel": "media/monsoon-window.mp4",
+    "artwork": "media/monsoon-window.webp",
     "rights": "Cleared",
-    "licence": "Created for the VYBE pilot from synthesized tones and percussion; no external samples.",
-    "credit": "VYBE Studio \u00b7 generated instrumental",
+    "licence": "Original VYBE beta demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
     "reuse": true
   },
   {
@@ -39,9 +41,10 @@ window.VYBE_TRACKS = [
     "emoji": "\u26a1",
     "url": "media/neon-rickshaw.mp3",
     "reel": "media/neon-rickshaw.mp4",
+    "artwork": "media/neon-rickshaw.webp",
     "rights": "Cleared",
-    "licence": "Created for the VYBE pilot from synthesized tones and percussion; no external samples.",
-    "credit": "VYBE Studio \u00b7 generated instrumental",
+    "licence": "Original VYBE beta demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
     "reuse": true
   }
 ];
