@@ -1,5 +1,5 @@
 import {icon,setIcon} from './icons.js?v=14';
-import {mountSocial} from './social.js?v=14';
+import {mountSocial} from './social.js?v=14.1';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=13';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';

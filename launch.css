@@ -79,12 +79,17 @@
 .app .topbar .row { flex-wrap:nowrap;gap:1px }
 .app .topbar button { flex:0 0 44px }
 .vybeProfile { position:relative;overflow:hidden;border:1px solid #e7dcef;border-radius:16px;background:#f9f4fe;padding:0 12px 12px }
-.profileCover { height:105px;margin:0 -12px;background:linear-gradient(125deg,#64419d,#a477c0,#daa895) }
-.profileCover img { width:100%;height:100%!important;object-fit:cover }
+.profileCover { height:clamp(104px,25vw,146px);margin:0 -12px;background:linear-gradient(125deg,#64419d,#a477c0,#daa895) }
+
 .profileIdentity { display:flex;align-items:center;gap:10px;margin:-13px 0 8px }
 .profileIdentity h3 { margin:5px 0 0;font-size:18px }
-.profileAvatar { width:62px;height:62px;border:3px solid #f9f4fe;border-radius:50%;background:#e8dafa;display:grid;place-items:center;overflow:hidden;flex:none }
-.profileAvatar img { width:100%!important;height:100%!important }
+.profileAvatar { width:68px;height:68px;border:3px solid #f9f4fe;border-radius:14px;background:#e8dafa;display:grid;place-items:center;flex:none }
+.memberThumbnail { width:72px;height:72px;object-fit:contain;background:#e8dafa;border-radius:12px }
+.profileImageButton { display:block;width:100%;height:100%;border:0;border-radius:0;padding:4px;background:transparent }
+.profileImageButton img { display:block;width:100%;height:100%;object-fit:contain }
+.profileImageButton:focus-visible { outline-offset:-3px }
+.fullProfilePhoto { display:grid;place-items:center;min-height:96px;background:#f1eafa;border-radius:14px;overflow:hidden }
+.fullProfilePhoto img { width:100%;height:min(58dvh,510px);object-fit:contain }
 .profileStats { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;text-align:center }
 .profileStats div { border-radius:12px;background:#eee4f7;padding:6px 2px }
 .profileStats :is(strong, small) { display:block }

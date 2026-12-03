@@ -7,7 +7,40 @@ export function mountSocial({db,member,watch,openLibrary,createReel}) {
  let seq=0; const close=()=>{seq++;panel.close();panel.replaceChildren()}; panel.addEventListener('cancel',e=>{e.preventDefault();close()});
  function button(text,fn){const b=el('button',text);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){if(panel.open)panel.append(el('p',e.message))}finally{b.disabled=false}};return b}
  async function open(title,render,onClose){const v=++seq;panel.classList.toggle('reelComments',Boolean(onClose));if(onClose)panel.addEventListener('close',onClose,{once:true});const head=el('div');head.className='dialogHead';const heading=el('h2',title);heading.id='socialDialogTitle';const exit=button('',close);exit.className='iconButton';setIcon(exit,'close','Close');head.append(heading,exit);panel.replaceChildren(head);if(!panel.open)panel.showModal();try{const s=await member();if(v!==seq)return;await render(s.session.user.id,v)}catch(e){if(v===seq)panel.append(el('p',e.message))}}
- async function photo(path,parent,cover=false){if(!path)return;const {data,error}=await db.storage.from('vybe-profile').createSignedUrl(path,120);if(error)return;const img=el('img');img.src=data.signedUrl;img.alt=cover?'Profile cover':'Profile photo';img.style.cssText=cover?'width:100%;height:120px;object-fit:cover;border-radius:12px':'width:72px;height:72px;object-fit:cover;border-radius:50%';parent.append(img)}
+ async function loadPhoto(path,cover){
+  if(!path)return null;
+  const {data,error}=await db.storage.from('vybe-profile').createSignedUrl(path,120);
+  if(error||!data?.signedUrl)return null;
+  const img=el('img');
+  img.src=data.signedUrl;
+  img.alt=cover?'Profile cover':'Profile photo';
+  return img;
+ }
+ async function photo(path,parent,cover=false,onView){
+  const img=await loadPhoto(path,cover);
+  if(!img)return;
+  if(!onView){
+   img.className='memberThumbnail';
+   parent.append(img);
+   return;
+  }
+  const preview=button('',onView);
+  preview.className='profileImageButton';
+  preview.setAttribute('aria-label',cover?'View full cover photo':'View full profile photo');
+  preview.append(img);
+  parent.append(preview);
+ }
+ async function viewPhoto(path,cover,owner){
+  await open(cover?'Cover photo':'Profile photo',async(_,v)=>{
+   const image=await loadPhoto(path,cover);
+   if(v!==seq)return;
+   const preview=el('div');preview.className='fullProfilePhoto';
+   preview.append(image||el('p','Photo unavailable.'));
+   const back=button('Back to profile',()=>profile(owner));
+   panel.append(preview,back);
+   back.focus();
+  });
+ }
  async function compactPhoto(file,cover){
   if(file.size>20*1024*1024)throw Error('Choose an image under 20 MB.');
   const url=URL.createObjectURL(file);
@@ -137,7 +170,10 @@ export function mountSocial({db,member,watch,openLibrary,createReel}) {
    tabs.append(reelsTab,repostsTab);choose(reelsTab);
    panel.append(header,tabs,reelGrid,repostGrid);
    if(!person?.avatar_path)avatar.append(icon('profile'));
-   await Promise.all([photo(person?.avatar_path,avatar),photo(person?.cover_path,cover,true)]);
+   await Promise.all([
+    photo(person?.avatar_path,avatar,false,()=>viewPhoto(person.avatar_path,false,owner)),
+    photo(person?.cover_path,cover,true,()=>viewPhoto(person.cover_path,true,owner))
+   ]);
   });
  }
  async function discover(){await open('Discover people',async(uid,v)=>{const input=el('input');input.placeholder='Search username';const results=el('div');panel.append(input,button('Search',async()=>{const q=input.value.trim().toLowerCase();if(!/^[a-z0-9_]{1,24}$/.test(q))throw Error('Enter a username.');const rows=check(await db.from('vybe_social_profiles').select('*').ilike('handle',q+'%').limit(30));const follows=check(await db.from('vybe_follows').select('followed').eq('follower',uid));if(v!==seq)return;results.replaceChildren();for(const p of rows){const row=el('div');await photo(p.avatar_path,row);if(v!==seq)return;row.append(el('h3',p.display_name+' @'+p.handle),el('p',p.bio),button('View profile',()=>profile(p.user_id)));if(p.user_id!==uid){let following=follows.some(f=>f.followed===p.user_id);const b=button(following?'Unfollow':'Follow',async()=>{if(following)check(await db.from('vybe_follows').delete().eq('follower',uid).eq('followed',p.user_id));else check(await db.from('vybe_follows').insert({follower:uid,followed:p.user_id}));following=!following;b.textContent=following?'Unfollow':'Follow'});row.append(b,button('Report',async()=>{const reason=prompt('Why are you reporting this profile?');if(!reason?.trim())return;check(await db.from('vybe_social_reports').insert({reporter:uid,subject:p.user_id,reason:reason.trim().slice(0,500)}));if(v===seq)panel.append(el('p','Report submitted for administrator review.'))}))}results.append(row)}if(!rows.length)results.append(el('p','No matches.'))}),results)})}
