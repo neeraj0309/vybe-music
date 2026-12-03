@@ -118,7 +118,7 @@ function switchTab(next){
  const reelMode=next==='feed'||next==='hot';
  $('watch').hidden=!reelMode;
  document.body.classList.toggle('reelMode',reelMode);
- document.querySelector('meta[name="theme-color"]').content=reelMode?'#121017':'#f4f5f7';
+ document.querySelector('meta[name="theme-color"]').content=reelMode?'#171222':'#100e19';
  if(!reelMode)clearCards();
  $('create').hidden=next!=='create';
  const musicMode=['music','search','library','discover','mix'].includes(next);
