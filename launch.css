@@ -512,3 +512,58 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 #statusVideo[data-style="cool"] { filter: sepia(.22) hue-rotate(159deg) saturate(1.14); }
 #statusVideo[data-style="soft"] { filter: contrast(.84) brightness(1.14) saturate(.82); }
 #statusVideo[data-style="mono"] { filter: grayscale(1) contrast(1.13); }
+
+/* Edge-to-edge camera and the searchable Reel soundtrack catalogue. */
+.app.createMode:has(#capturePane:not([hidden])) { overflow: hidden; }
+.app.createMode #reelCamera {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border-radius: 0;
+  background: #0c1415;
+}
+#reelCamera #cameraView { object-fit: contain; }
+#reelCamera .cameraHead {
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 22px max(12px, env(safe-area-inset-left));
+}
+#reelCamera .cameraTitle { justify-self: center; white-space: nowrap; }
+.cameraGuide {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  pointer-events: none; border: 1px dashed #ffffffac; border-radius: 2px;
+  box-shadow: 0 0 0 200vmax #06101446;
+}
+#reelCamera .captureControl {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-inline: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.captureRatios {
+  position: absolute; bottom: calc(98px + env(safe-area-inset-bottom)); left: 0; right: 0;
+  display: flex; justify-content: center; gap: 5px; padding: 0 10px;
+}
+.captureRatios button { min-height: 44px; padding: 3px 10px; border-radius: 999px; background: #142629dd; color: var(--ink); font-size: 13px; }
+.captureRatios [aria-pressed="true"] { background: var(--aqua); color: #132821; }
+#captureStatus {
+  position: absolute; bottom: calc(145px + env(safe-area-inset-bottom)); left: 12px; right: 12px;
+  width: fit-content; max-width: min(100% - 24px, 360px); margin: 0 auto; padding: 6px 10px;
+  border-radius: 8px; background: #101718db; color: var(--ink); text-align: center; font-size: 13px;
+}
+#captureStatus:empty, #soundSearchStatus:empty { display: none; }
+#soundSearch { width: 100%; }
+.soundResults { display: grid; gap: 4px; max-height: 214px; overflow-y: auto; margin-block: 6px; }
+.soundResults button { display: grid; text-align: left; gap: 2px; padding-block: 6px; overflow-wrap: anywhere; }
+.soundResults button[aria-pressed="true"] { background: var(--aqua); color: #132821; }
+.soundResults button small { color: inherit; margin: 0; }
+.soundChoice { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 13px; }
+.reelMusicCredit {
+  pointer-events: auto; margin-top: 5px; font-size: 12px; overflow-wrap: anywhere;
+}
+.reelMusicCredit summary { cursor: pointer; width: max-content; }
+.reelMusicCredit[open] { width: fit-content; padding: 5px 8px; background: #102023e6; border-radius: 8px; }
+#cards .reelMusicCredit p, .reelMusicCredit p { font-size: inherit; margin: 3px 0; }
+.reelMusicCredit a { color: var(--aqua); display: inline-block; margin-right: 9px; }

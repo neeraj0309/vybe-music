@@ -53,7 +53,68 @@ let catalogue=[], selected=new Set();
 function eligible(r){const today=new Date().toISOString().slice(0,10);return r.verified&&r.streaming_allowed&&r.commercial_allowed&&r.territory?.trim().toLowerCase()==='worldwide'&&r.valid_from&&r.valid_from<=today&&(!r.valid_until||r.valid_until>=today)}
 function visible(){return catalogue.filter(t=>(t.title+' '+(t.vybe_artists?.name||'')).toLowerCase().includes($('search').value.toLowerCase()))}
 async function list(){if(!admin)return;catalogue=check(await db.from('vybe_tracks').select('id,title,audio_path,is_published,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_music_rights(*)').order('created_at',{ascending:false}));selected=new Set([...selected].filter(id=>catalogue.some(t=>t.id===id)));draw()}
-function draw(){$('selectionCount').textContent=selected.size+' selected';$('tracks').replaceChildren();const rows=visible();$('selectall').checked=rows.length>0&&rows.every(t=>selected.has(t.id));for(const t of rows){const a=document.createElement('article'),h=document.createElement('strong'),c=document.createElement('input');c.type='checkbox';c.checked=selected.has(t.id);c.setAttribute('aria-label','Select '+t.title);c.onchange=()=>{if(c.checked)selected.add(t.id);else selected.delete(t.id);$('selectall').checked=rows.every(x=>selected.has(x.id));$('selectionCount').textContent=selected.size+' selected'};h.textContent=t.title+' — '+(t.vybe_artists?.name||'Unknown artist')+' · '+(t.is_published?'Published':'Draft');a.append(c,h);const lyrics=document.createElement('button');lyrics.type='button';lyrics.textContent='Edit lyrics';lyrics.setAttribute('aria-label','Edit lyrics for '+t.title);lyrics.onclick=()=>openLyricsEditor(t);a.append(lyrics);const credits=document.createElement('button');credits.type='button';credits.textContent='Edit credits';credits.setAttribute('aria-label','Edit credits for '+t.title);credits.onclick=()=>openCreditEditor(t);a.append(credits);for(const r of t.vybe_music_rights||[]){const p=document.createElement('p');p.textContent=[r.rights_holder,r.licence_reference,r.territory,r.valid_from,r.valid_until||'No expiry',r.verified?'Verified':'Unverified',r.streaming_allowed?'Streaming allowed':'No streaming',r.commercial_allowed?'Commercial allowed':'No commercial permission'].join(' | ');a.append(p)}if(t.audio_path){const b=document.createElement('button');b.textContent='Preview audio';b.onclick=run(async()=>{const data=check(await db.storage.from('vybe-music').createSignedUrl(t.audio_path,600));let audio=a.querySelector('audio');if(!audio){audio=document.createElement('audio');audio.controls=true;a.append(audio)}audio.src=data.signedUrl;await audio.play()});a.append(b)}$('tracks').append(a)}if(!rows.length)$('tracks').textContent='No matching tracks.'}
+function catalogueButton(label, handler, accessibleLabel=label){
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent=label;
+ button.setAttribute('aria-label',accessibleLabel);
+ button.onclick=handler;
+ return button;
+}
+function drawRights(track, rights){
+ const group=document.createElement('div'), info=document.createElement('p');
+ info.textContent=[rights.rights_holder,rights.licence_reference,rights.territory,rights.valid_from,
+  rights.valid_until||'No expiry',rights.verified?'Verified':'Unverified',rights.streaming_allowed?'Streaming allowed':'No streaming',
+  rights.commercial_allowed?'Commercial allowed':'No commercial permission',rights.reels_allowed?'Reels allowed':'Reels disabled'].join(' | ');
+ group.append(info);
+ const enabled=!rights.reels_allowed;
+ const label=enabled?'Allow in Reels':'Disable in Reels';
+ const action=catalogueButton(label,run(async()=>{
+  if(!admin||busy||managing||action.disabled)return;
+  if(enabled&&!confirm('Confirm the licence permits this song to be used in Reels.'))return;
+  action.disabled=true;
+  try{
+   check(await db.from('vybe_music_rights').update({reels_allowed:enabled}).eq('id',rights.id).eq('track_id',track.id));
+   msg(enabled?'Reels permission saved for '+track.title+'.':'Reels permission removed for '+track.title+'.');
+   await list();
+  }finally{action.disabled=false}
+ }),label+' for '+track.title);
+ group.append(action);
+ return group;
+}
+function draw(){
+ $('selectionCount').textContent=selected.size+' selected';
+ const container=$('tracks'),rows=visible();
+ container.replaceChildren();
+ $('selectall').checked=rows.length>0&&rows.every(t=>selected.has(t.id));
+ for(const track of rows){
+  const article=document.createElement('article'), heading=document.createElement('strong'), checkbox=document.createElement('input');
+  checkbox.type='checkbox';
+  checkbox.checked=selected.has(track.id);
+  checkbox.setAttribute('aria-label','Select '+track.title);
+  checkbox.onchange=()=>{
+   if(checkbox.checked)selected.add(track.id);else selected.delete(track.id);
+   $('selectall').checked=rows.every(row=>selected.has(row.id));
+   $('selectionCount').textContent=selected.size+' selected';
+  };
+  heading.textContent=track.title+' — '+(track.vybe_artists?.name||'Unknown artist')+' · '+(track.is_published?'Published':'Draft');
+  article.append(checkbox,heading,
+   catalogueButton('Edit lyrics',()=>openLyricsEditor(track),'Edit lyrics for '+track.title),
+   catalogueButton('Edit credits',()=>openCreditEditor(track),'Edit credits for '+track.title));
+  for(const rights of track.vybe_music_rights||[])article.append(drawRights(track,rights));
+  if(track.audio_path){
+   article.append(catalogueButton('Preview audio',run(async()=>{
+    const data=check(await db.storage.from('vybe-music').createSignedUrl(track.audio_path,600));
+    let audio=article.querySelector('audio');
+    if(!audio){audio=document.createElement('audio');audio.controls=true;article.append(audio)}
+    audio.src=data.signedUrl;
+    await audio.play();
+   })));
+  }
+  container.append(article);
+ }
+ if(!rows.length)container.textContent='No matching tracks.';
+}
 const lyricsDialog=$('lyricsDialog'), lyricsForm=$('lyricsForm');
 let lyricsEdit=null, lyricsRevision=0;
 

@@ -14,7 +14,9 @@ export function mountReelCamera({onRecorded}) {
   const toggle = get('recordReel');
   const flip = get('flipCamera');
   const clock = get('recordClock');
-  const controls = get('cameraStatus');
+  const controls = get('captureStatus');
+  const guide = get('cameraGuide');
+  const ratios = get('captureRatios');
   const fallback = get('cameraFallback');
   const pick = get('pick');
   const nativeCamera = get('camera');
@@ -24,6 +26,23 @@ export function mountReelCamera({onRecorded}) {
   let generation = 0;
   let facing = 'user';
   let tick;
+  let frameRatio = 9/16;
+  function drawGuide() {
+    if (!view.videoWidth || !view.videoHeight || !view.clientWidth || !view.clientHeight) {
+      guide.hidden = true;
+      return;
+    }
+    const scale = Math.min(view.clientWidth/view.videoWidth, view.clientHeight/view.videoHeight);
+    const width = view.videoWidth*scale, height = view.videoHeight*scale;
+    const frameWidth = Math.min(width, height*frameRatio);
+    guide.hidden = Math.abs(frameWidth-width)<2 && Math.abs(frameWidth/frameRatio-height)<2;
+    guide.style.width = frameWidth+'px';
+    guide.style.height = frameWidth/frameRatio+'px';
+  }
+  new ResizeObserver(drawGuide).observe(view);
+  view.addEventListener('loadedmetadata',drawGuide);
+  view.addEventListener('resize',drawGuide);
+  function setFrame(value) { frameRatio=value; drawGuide(); }
 
   function recordingState(active) {
     stage.classList.toggle('isRecording', active);
@@ -31,6 +50,7 @@ export function mountReelCamera({onRecorded}) {
     toggle.textContent = active ? 'Stop' : 'Record';
     flip.disabled = active;
     mic.disabled = pick.disabled = nativeCamera.disabled = active;
+    for (const button of ratios.querySelectorAll('button')) button.disabled=active;
   }
 
   function close() {
@@ -41,6 +61,7 @@ export function mountReelCamera({onRecorded}) {
     for (const track of stream?.getTracks() ?? []) track.stop();
     stream = null;
     view.srcObject = null;
+    guide.hidden = true;
     fallback.hidden = false;
     toggle.disabled = flip.disabled = true;
     recordingState(false);
@@ -170,5 +191,5 @@ export function mountReelCamera({onRecorded}) {
   mic.onchange = () => { if (stream && recorder?.state !== 'recording') open(); };
   window.addEventListener('pagehide', close);
 
-  return {open,close};
+  return {open,close,setFrame};
 }

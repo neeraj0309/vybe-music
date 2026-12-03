@@ -1,13 +1,14 @@
 import {icon,setIcon} from './icons.js?v=14.4';
 import {mountSocial} from './social.js?v=14.4';
-import {mountReelCamera} from './reel-camera.js?v=14.7';
-import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.7';
+import {mountReelCamera} from './reel-camera.js?v=14.10';
+import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.10';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=14.6';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');
 const reelCopies=db.storage.from('vybe-reel-copy');
+const musicStorage=db.storage.from('vybe-music');
 window.addEventListener('appinstalled',()=>recordMetric(db,'install'));
 const $=id=>document.getElementById(id);
 const note=text=>{$('notice').textContent=text};
@@ -22,7 +23,7 @@ for (const [id, name, label] of [
  ['nextReel', 'down', 'Next reel']
 ]) setIcon($(id), name, label);
 
-let tab='music',request=0,selectedReel=null,classifier=null;
+let tab='music',beforeCreate='music',request=0,selectedReel=null,classifier=null;
 const attached=new Map();
 const feed=$('cards');
 const reelPager=document.querySelector('.feedPager');
@@ -121,6 +122,7 @@ function wire(video){
 }
 function switchTab(next){
  if(next==='create'&&tab==='create')return;
+ if(next==='create')beforeCreate=tab;
  closeStatusViewer();
  circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';if(socialMode)circle.open();
  stopClips();if(!['music','search','library','discover','mix'].includes(next))stopTunes();
@@ -155,6 +157,8 @@ $('account').onclick=()=>{
 };
 $('feedSignIn').onclick=()=>$('account').click();
 $('createFromFeed').onclick=()=>switchTab('create');
+$('exitCapture').onclick=()=>switchTab(beforeCreate);
+$('reelCamera').addEventListener('keydown',event=>{if(event.key==='Escape')switchTab(beforeCreate)});
 function clearCards(){
  for(const v of $('cards').querySelectorAll('video')){
   v.pause();observer.unobserve(v);preloadObserver.unobserve(v);attached.delete(v);
@@ -211,6 +215,26 @@ function reelAvatar(name,url){
   avatar.textContent=Array.from(name.trim())[0]?.toUpperCase()||'';
  }else avatar.append(icon('wave'));
  return avatar;
+}
+function soundtrackCredit(item){
+ if(!item.music_title)return null;
+ const details=document.createElement('details'), summary=document.createElement('summary'), credit=document.createElement('p');
+ details.className='reelMusicCredit';
+ summary.textContent='Sound credits';
+ credit.textContent=[item.music_credit||item.music_title+' by '+item.music_artist,item.music_licence,'Excerpt'].filter(Boolean).join(' · ');
+ details.append(summary,credit);
+ for(const [url,label] of [[item.music_source_url,'Original track'],[item.music_licence_url,'Licence terms']]){
+  if(!url?.startsWith('https://'))continue;
+  const link=document.createElement('a');
+  link.href=url;link.textContent=label;link.target='_blank';link.rel='noopener noreferrer';
+  details.append(link);
+ }
+ if(!item.music_source_url||!item.music_licence_url){
+  const link=document.createElement('a');
+  link.href='./MUSIC-RIGHTS.txt';link.textContent='Catalogue credits';link.target='_blank';link.rel='noopener noreferrer';
+  details.append(link);
+ }
+ return details;
 }
 function card(item){
  const el=document.createElement('article');el.id='clip-'+item.id;
@@ -350,6 +374,7 @@ function card(item){
  });
  const audioSource=soundtrack||video;
  const volume=reelButton('mute','Unmute reel',()=>{
+  if(item.music_track_id&&!soundtrack){note('This soundtrack is currently unavailable.');return}
   audioSource.muted=!audioSource.muted;
   updateVolume();
   if(!audioSource.muted){
@@ -362,13 +387,15 @@ function card(item){
  function updateVolume(){
   setIcon(volume,audioSource.muted?'mute':'sound',audioSource.muted?'Unmute reel':'Mute reel');
   const label=document.createElement('span');
-  label.textContent=item.starter?item.caption+' · VYBE Studio':item.soundUrl?'Added soundtrack':'Original audio';
+  label.textContent=item.music_title?item.music_title+' · '+item.music_artist:item.music_track_id?'Soundtrack unavailable':item.starter?item.caption+' · VYBE Studio':item.soundUrl?'Added soundtrack':'Original audio';
   volume.append(label);
   volume.setAttribute('aria-pressed',String(!audioSource.muted));
  }
  volume.className='reelAudio';
  updateVolume();
  meta.append(volume);
+ const musicCredit=soundtrackCredit(item);
+ if(musicCredit)meta.append(musicCredit);
  const commentButton=reelButton('comment','Comments',()=>{
   const resume=!video.paused;
   video.pause();
@@ -425,9 +452,6 @@ function card(item){
  actions.append(share);
  if(!item.starter)actions.append(reelButton('add-status','Add reel to status',async()=>{
   try{await circle.status(item.id)}catch(e){note(e.message+' Open Chats to join first.')}
- }));
- if(item.starter)actions.append(reelButton('music','Use sound',()=>{
-  switchTab('create');reelEditor.chooseSong(item.id);
  }));
  if(item.mine)actions.append(reelButton('remove','Delete reel',async()=>{
   if(!confirm('Delete your reel?'))return;
@@ -489,9 +513,19 @@ function showFeed(target){
  }
 }
 async function reelMedia(ids){
- const response=await db.rpc('vybe_reel_media_v147',{p_clips:ids});
- if(response.error?.code==='PGRST202')return db.rpc('vybe_reel_media_v14',{p_clips:ids});
- return response;
+ for(const name of ['vybe_reel_media_v1410','vybe_reel_media_v147']){
+  const response=await db.rpc(name,{p_clips:ids});
+  if(response.error?.code!=='PGRST202')return response;
+ }
+ return db.rpc('vybe_reel_media_v14',{p_clips:ids});
+}
+async function signReelMusic(items){
+ const paths=[...new Set(items.map(item=>item.music_audio_path).filter(Boolean))];
+ if(!paths.length)return new Map();
+ try{
+  const {data}=await musicStorage.createSignedUrls(paths,300);
+  return new Map((data||[]).filter(item=>item.signedUrl).map(item=>[item.path,item.signedUrl]));
+ }catch{return new Map()}
 }
 async function loadFeed(){
  const seq=++request,hot=tab==='hot';
@@ -522,18 +556,18 @@ async function loadFeed(){
  const assets=new Map((media.data||[]).map(row=>[row.id,row]));
  const engagement=new Map((metrics.data||[]).map(row=>[row.target,row]));
  const signed=new Map();
- await Promise.all([[bucket,false],[reelCopies,true]].map(async([storage,snapshot])=>{
+ const [musicUrls]=await Promise.all([signReelMusic([...assets.values()]),...[[bucket,false],[reelCopies,true]].map(async([storage,snapshot])=>{
   const paths=[...new Set([...assets.values()].filter(row=>row.snapshot===snapshot).flatMap(row=>[row.video,row.sound].filter(Boolean)))];
   if(!paths.length)return;
   const response=await storage.createSignedUrls(paths,120);
   if(response.error)throw response.error;
   for(const item of response.data||[])signed.set(item.path,item.signedUrl);
- }));
+ })]);
  if(seq!==request)return;
  for(const row of rows){
   const asset=assets.get(row.id);
   if(asset&&signed.get(asset.video))feed.append(card({...row,...asset,...engagement.get(row.id),
-   originalVideo:row.video,originalSound:row.sound,videoUrl:signed.get(asset.video),soundUrl:signed.get(asset.sound)}));
+   originalVideo:row.video,originalSound:row.sound,videoUrl:signed.get(asset.video),soundUrl:asset.music_track_id?musicUrls.get(asset.music_audio_path):signed.get(asset.sound)}));
  }
  if(!hot)appendStudioReels(false,engagement);
  if(feed.children.length){
@@ -557,7 +591,20 @@ async function loadFeed(){
 }
 $('refresh').onclick=()=>{note('');loadFeed()};
 const reelCamera=mountReelCamera({onRecorded:(...args)=>reelEditor.selectVideo(...args)});
-const reelEditor=mountReelEditor({camera:reelCamera,bindSound,stopTunes});
+const reelEditor=mountReelEditor({
+ camera:reelCamera,bindSound,stopTunes,
+ async findSongs(term){
+  await requireMember();
+  const {data,error}=await db.rpc('vybe_reel_sound_search_v1410',{p_query:term});
+  if(error)throw Error(error.code==='PGRST202'?'Run the Studio Sounds database update to search songs.':'Song search is unavailable. Try again.');
+  return data||[];
+ },
+ async previewSong(track){
+  const {data,error}=await musicStorage.createSignedUrl(track.audio_path,900);
+  if(error||!data?.signedUrl)throw Error('Could not preview this track. Choose another song or try again.');
+  return data.signedUrl;
+ }
+});
 wire($('preview'));
 $('ai').onclick=async()=>{
  const caption=$('caption').value.trim();
@@ -586,13 +633,12 @@ $('composer').onsubmit=async e=>{
   if(!videoFile||!reelEditor.validWindow())throw Error('Choose a playable clip under 60 seconds and a trim of at least half a second.');
   const caption=$('caption').value.trim(),mood=$('mood').value;
   if(!caption)throw Error('Add a caption first.');
-  let audio=reelEditor.audioFile;
+  const audio=reelEditor.audioFile;
   const song=reelEditor.song;
   const reel_style=reelEditor.style;
   if(song){
-   const response=await fetch(song.url);
-   if(!response.ok)throw Error('Could not load selected track.');
-   audio=new File([await response.blob()],song.id+'.mp3',{type:'audio/mpeg'});
+   const {data:allowed,error}=await db.rpc('vybe_can_attach_music_v1410',{p_track:song.id});
+   if(error||!allowed)throw Error('This track is no longer available for Reels. Go back and choose another soundtrack.');
   }
   if([videoFile,audio].some(f=>f&&f.size>25*1024*1024))throw Error('Each file must be 25 MB or smaller.');
   const id=crypto.randomUUID(),base=data.session.user.id+'/'+id+'/';
@@ -604,7 +650,7 @@ $('composer').onsubmit=async e=>{
    if(error)throw error;uploaded.push(path);
   }
   insertStarted=true;
-  const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound,reel_style,trim_start,trim_end,edit_state,moderation_consent:true});
+  const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound,reel_style,trim_start,trim_end,edit_state,music_track_id:song?.id||null,moderation_consent:true});
   if(error){if(status>=400&&status<500)insertStarted=false;throw error}
   reelEditor.reset();
   $('clipSubmission').textContent='Reel submitted. Check its status on your profile.';
@@ -640,6 +686,7 @@ function resetStatusVideo(){
  statusVideo.removeAttribute('src');
  statusVideo.load();
  statusFrame.hidden=statusPlay.hidden=true;
+ $('statusMusicCredit').replaceChildren();
  applyFrame(statusFrame,statusVideo,null);
  statusVideo.removeAttribute('data-style');
  statusMessage.textContent='';
@@ -676,7 +723,7 @@ async function watchStatus(reel,label){
   const item=data?.find(row=>row.id===reel);
   if(!item?.video)throw Error('This status is unavailable.');
   const storage=item.snapshot?reelCopies:bucket;
-  const signed=await storage.createSignedUrls([item.video,item.sound].filter(Boolean),120);
+  const [signed,musicUrls]=await Promise.all([storage.createSignedUrls([item.video,item.sound].filter(Boolean),120),signReelMusic([item])]);
   if(signed.error)throw signed.error;
   const urls=new Map((signed.data||[]).map(entry=>[entry.path,entry.signedUrl]));
   if(!urls.get(item.video))throw Error('This status is unavailable.');
@@ -687,7 +734,11 @@ async function watchStatus(reel,label){
   statusVideo.dataset.style=item.reel_style||'natural';
   statusVideo.src=urls.get(item.video);
   applyFrame(statusFrame,statusVideo,item.edit_state,item.reel_style);
-  if(urls.get(item.sound))bindSound(statusVideo,urls.get(item.sound),item.edit_state?{soundStart:item.edit_state.sound_start,videoStart:statusStart}:{});
+  const soundtrack=item.music_track_id?musicUrls.get(item.music_audio_path):urls.get(item.sound);
+  if(soundtrack)bindSound(statusVideo,soundtrack,item.edit_state?{soundStart:item.edit_state.sound_start,videoStart:statusStart}:{});
+  else if(item.music_track_id)statusVideo.muted=true;
+  const credit=soundtrackCredit(item);
+  if(credit)$('statusMusicCredit').append(credit);
   statusFrame.hidden=statusPlay.hidden=false;
   statusMessage.textContent='';
   statusVideo.play().catch(()=>{if(current===statusRequest)statusMessage.textContent='Tap Play to start.'});

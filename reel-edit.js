@@ -22,11 +22,12 @@ export function applyFrame(frame, video, edit, style) {
   video.style.filter = `${filters[style] || filters.natural} brightness(${edit.light / 100}) saturate(${edit.colour / 100})`;
 }
 
-export function mountReelEditor({camera, bindSound, stopTunes}) {
+export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previewSong}) {
   const get = id => document.getElementById(id);
   const form = get('composer'), video = get('preview');
   const start = get('trimStartRange'), end = get('trimEndRange'), playhead = get('editPosition');
-  const play = get('playTrim'), song = get('studioSound'), audioFile = get('track'), cue = get('soundStart');
+  const play = get('playTrim'), audioFile = get('track'), cue = get('soundStart');
+  const search = get('soundSearch'), results = get('soundResults'), searchStatus = get('soundSearchStatus');
   const sample = new Audio();
   sample.preload = 'metadata';
   let file, videoUrl, audioUrl, selectedSound, page = 'capture', duration = 0, stopAt = 0;
@@ -41,8 +42,7 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
     ratio, zoom: Number(get('frameZoom').value), x: Number(get('frameX').value), y: Number(get('frameY').value),
     light: Number(get('toneLight').value), colour: Number(get('toneColour').value), sound_start: Number(cue.value)
   });
-  const songs = window.VYBE_TRACKS.filter(track => track.reuse);
-  for (const track of songs) song.add(new Option(track.title, track.id));
+  let song, soundRequest = 0, searchRequest = 0, searchTimer, loadingSound = false;
 
   function updateFrame() {
     const settings = edit();
@@ -60,17 +60,24 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
       button.setAttribute('aria-pressed', String(button.dataset.tool === name));
     for (const panel of form.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== name;
     sample.pause();
+    if (name === 'sound') queueSongSearch();
   }
   get('editTools').onclick = event => {
     const button = event.target.closest('[data-tool]');
     if (button) tool(button.dataset.tool);
   };
-  get('frameRatios').onclick = event => {
-    const button = event.target.closest('[data-ratio]');
-    if (!button) return;
-    ratio = button.dataset.ratio;
-    for (const option of get('frameRatios').querySelectorAll('button')) option.setAttribute('aria-pressed', String(option === button));
+  function setRatio(next) {
+    ratio = next;
+    for (const group of ['frameRatios','captureRatios']) {
+      for (const option of get(group).querySelectorAll('[data-ratio]'))
+        option.setAttribute('aria-pressed',String(option.dataset.ratio===ratio));
+    }
+    camera.setFrame(ratios[ratio]);
     updateFrame();
+  }
+  for (const group of ['frameRatios','captureRatios']) get(group).onclick = event => {
+    const button = event.target.closest('[data-ratio]');
+    if (button) setRatio(button.dataset.ratio);
   };
   get('reelStyles').onclick = event => {
     const button = event.target.closest('[data-style]');
@@ -110,19 +117,81 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
     if (selectedSound) sample.src = selectedSound;
     updateExcerpt();
   }
-  function chooseSong(id = song.value) {
-    song.value = id;
+  function soundLabel(text, removable) {
+    get('selectedSoundLabel').textContent = text;
+    get('clearReelSound').hidden = !removable;
+  }
+  function clearSound() {
+    soundRequest++;
+    loadingSound = false;
+    song = null;
     audioFile.value = '';
     URL.revokeObjectURL(audioUrl);
     audioUrl = '';
-    loadSound(songs.find(track => track.id === song.value)?.url);
+    loadSound('');
+    soundLabel('Original audio',false);
+    markSong();
   }
-  song.onchange = () => chooseSong();
+  function markSong() {
+    for (const button of results.querySelectorAll('button'))
+      button.setAttribute('aria-pressed',String(button.dataset.trackId===song?.id));
+  }
+  async function chooseSong(track) {
+    clearSound();
+    const request = soundRequest;
+    loadingSound = true;
+    soundLabel('Loading '+track.title+'…',true);
+    try {
+      const url = await previewSong(track);
+      if(request!==soundRequest)return;
+      song = track;
+      loadSound(url);
+      soundLabel(track.title+' · '+track.artist,true);
+      markSong();
+    } catch(error) {
+      if(request!==soundRequest)return;
+      soundLabel('Original audio',false);
+      get('soundStatus').textContent=error.message;
+    } finally {
+      if(request===soundRequest)loadingSound=false;
+    }
+  }
+  function queueSongSearch() {
+    clearTimeout(searchTimer);
+    const request=++searchRequest, term=search.value.trim();
+    searchStatus.textContent='Searching…';
+    results.replaceChildren();
+    searchTimer=setTimeout(async()=>{
+      try {
+        const tracks=await findSongs(term);
+        if(request!==searchRequest)return;
+        searchStatus.textContent=tracks.length?'':term?'No eligible songs match this search.':'No Studio songs are available for Reels yet.';
+        for(const track of tracks){
+          const button=document.createElement('button'), title=document.createElement('strong'), artist=document.createElement('small');
+          button.type='button';
+          button.dataset.trackId=track.id;
+          title.textContent=track.title;
+          artist.textContent=track.artist;
+          button.append(title,artist);
+          button.onclick=()=>void chooseSong(track);
+          results.append(button);
+        }
+        markSong();
+      }catch(error){if(request===searchRequest)searchStatus.textContent=error.message}
+    },180);
+  }
+  search.oninput=queueSongSearch;
+  get('clearReelSound').onclick=clearSound;
   audioFile.onchange = () => {
-    song.value = '';
+    soundRequest++;
+    loadingSound = false;
+    song = null;
     URL.revokeObjectURL(audioUrl);
-    audioUrl = audioFile.files[0] ? URL.createObjectURL(audioFile.files[0]) : '';
+    const local=audioFile.files[0];
+    audioUrl = local ? URL.createObjectURL(local) : '';
     loadSound(audioUrl);
+    soundLabel(local?.name||'Original audio',Boolean(local));
+    markSong();
   };
   sample.addEventListener('loadedmetadata', updateExcerpt);
   sample.addEventListener('error', () => {
@@ -157,7 +226,7 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
   function selectVideo(chosen, recorded = 0) {
     if (!chosen) return;
     if (chosen.size > 25*1024*1024) {
-      get('cameraStatus').textContent = 'Choose a video up to 25 MB.';
+      get(page==='capture'?'captureStatus':'cameraStatus').textContent = 'Choose a video up to 25 MB.';
       return;
     }
     camera.close();
@@ -235,15 +304,14 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
       get('cameraStatus').textContent = 'Select at least half a second from a video under 60 seconds.';
       return;
     }
-    if (selectedSound && !Number.isFinite(sample.duration)) {
+    if (loadingSound || selectedSound && !Number.isFinite(sample.duration)) {
       get('cameraStatus').textContent = 'Wait for the soundtrack, or choose another audio file.';
       return;
     }
     pause();
     show('review');
     const size = get('frameRatios').querySelector('[aria-pressed="true"]').textContent;
-    const track = song.selectedOptions[0]?.textContent;
-    get('reviewSummary').textContent = [size, clock(trim().end-trim().start), selectedSound ? (song.value ? track : audioFile.files[0]?.name) : 'Original audio'].join(' · ');
+    get('reviewSummary').textContent = [size, clock(trim().end-trim().start), song?.title||audioFile.files[0]?.name||'Original audio'].join(' · ');
     get('caption').focus();
   };
 
@@ -256,8 +324,8 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
     pause();
     form.reset();
     clearVideo();
-    chooseSong('');
-    get('frameRatios').querySelector('[data-ratio="portrait"]').click();
+    clearSound();
+    setRatio('portrait');
     get('reelStyles').querySelector('[data-style="natural"]').click();
     tool('trim');
     show('done');
@@ -274,8 +342,8 @@ export function mountReelEditor({camera, bindSound, stopTunes}) {
   }
   updateFrame();
   updateTrim();
-  return {enter, pause, reset, selectVideo, chooseSong, trim, edit, validWindow,
+  return {enter, pause, reset, selectVideo, trim, edit, validWindow,
     get style() {return style;}, get file() {return file;}, get audioFile() {return audioFile.files[0];},
-    get song() {return songs.find(track => track.id === song.value);},
+    get song() {return song;},
     get inReview() {return page === 'review';}};
 }

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.7">
+<link rel="stylesheet" href="launch.css?v=14.10">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -44,14 +44,23 @@
  <div id="capturePane">
   <div id="reelCamera" class="reelCamera">
    <video id="cameraView" aria-label="Camera preview" muted playsinline autoplay></video>
+   <div id="cameraGuide" class="cameraGuide" aria-hidden="true" hidden></div>
    <div class="cameraHead">
-    <h1>New reel</h1>
+    <button id="exitCapture" type="button" aria-label="Exit camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#close"></use></svg></button>
+    <h1 class="cameraTitle">New reel</h1>
     <time id="recordClock" aria-label="Recording time">0:00</time>
     <button id="flipCamera" type="button" aria-label="Flip camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#flip"></use></svg></button>
    </div>
    <div class="cameraFallback" id="cameraFallback">
     <button id="openCamera" type="button">Open camera</button>
     <label class="reelFileButton">Phone camera<input id="camera" aria-label="Phone camera" type="file" accept="video/*" capture="environment"></label>
+   </div>
+   <p id="captureStatus" role="status"></p>
+   <div id="captureRatios" class="captureRatios" role="group" aria-label="Camera frame">
+    <button type="button" data-ratio="portrait" aria-pressed="true">9:16</button>
+    <button type="button" data-ratio="square" aria-pressed="false">1:1</button>
+    <button type="button" data-ratio="feed" aria-pressed="false">4:5</button>
+    <button type="button" data-ratio="landscape" aria-pressed="false">16:9</button>
    </div>
    <div class="captureControl">
     <label class="reelFileButton galleryAction">Gallery<input id="pick" aria-label="Upload from gallery" type="file" accept="video/*"></label>
@@ -84,8 +93,11 @@
    </div>
   </section>
   <section data-panel="sound" class="editPanel" aria-label="Soundtrack" hidden>
-   <label for="studioSound">VYBE soundtrack</label>
-   <select id="studioSound"><option value="">Original audio</option></select>
+   <label for="soundSearch">Search songs or artists</label>
+   <input id="soundSearch" type="search" maxlength="120" autocomplete="off" placeholder="Search Studio songs">
+   <p id="soundSearchStatus" role="status"></p>
+   <div id="soundResults" class="soundResults" aria-label="Songs available for Reels"></div>
+   <div class="soundChoice"><span id="selectedSoundLabel">Original audio</span><button id="clearReelSound" type="button" hidden>Remove soundtrack</button></div>
    <label for="track">Or choose an audio file</label><input id="track" type="file" accept="audio/*">
    <div id="songExcerpt" hidden>
     <div class="mixTrack"><span id="excerptSelection"></span></div>
@@ -147,6 +159,7 @@
  <p id="statusViewerMessage" role="status"></p>
  <div id="statusFrame" class="reelFrame" hidden><video id="statusVideo" playsinline aria-label="Status video"></video></div>
  <button id="statusPlay" type="button" hidden>Pause</button>
+ <div id="statusMusicCredit"></div>
 </dialog>
 </div>
 <div class="box" id="friendsPanel"><h2>Connections</h2><div id="contacts"></div>
@@ -156,7 +169,7 @@
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.7"></script>
+<script type="module" src="app.js?v=14.10"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
