@@ -46,5 +46,61 @@ window.VYBE_TRACKS = [
     "licence": "Original VYBE beta demo synthesized from tones and percussion, with no third-party samples.",
     "credit": "VYBE Studio \u00b7 original beta instrumental",
     "reuse": true
+  },
+  {
+    "id": "copper-sky",
+    "title": "Copper Sky",
+    "artist": "VYBE Studio",
+    "album": "Mood Sessions",
+    "genre": "Lo-fi",
+    "mood": "Chill",
+    "emoji": "\u266b",
+    "url": "media/copper-sky.mp3",
+    "rights": "Cleared",
+    "licence": "Original VYBE demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
+    "reuse": true
+  },
+  {
+    "id": "pune-after-hours",
+    "title": "Pune After Hours",
+    "artist": "VYBE Studio",
+    "album": "Mood Sessions",
+    "genre": "Ambient",
+    "mood": "Dream",
+    "emoji": "\u263e",
+    "url": "media/pune-after-hours.mp3",
+    "rights": "Cleared",
+    "licence": "Original VYBE demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
+    "reuse": true
+  },
+  {
+    "id": "mango-signal",
+    "title": "Mango Signal",
+    "artist": "VYBE Studio",
+    "album": "Mood Sessions",
+    "genre": "Electronic",
+    "mood": "Energy",
+    "emoji": "\u26a1",
+    "url": "media/mango-signal.mp3",
+    "rights": "Cleared",
+    "licence": "Original VYBE demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
+    "reuse": true
+  },
+  {
+    "id": "slow-sunday",
+    "title": "Slow Sunday",
+    "artist": "VYBE Studio",
+    "album": "Mood Sessions",
+    "genre": "Instrumental",
+    "mood": "Chill",
+    "emoji": "\u263c",
+    "url": "media/slow-sunday.mp3",
+    "rights": "Cleared",
+    "licence": "Original VYBE demo synthesized from tones and percussion, with no third-party samples.",
+    "credit": "VYBE Studio \u00b7 original beta instrumental",
+    "reuse": true
   }
 ];

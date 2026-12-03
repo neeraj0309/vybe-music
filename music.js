@@ -1,0 +1,855 @@
+const SUPABASE_URL='https://tatpzzyzegquynfgaxoc.supabase.co';
+const SUPABASE_KEY='sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O';
+
+let db=null;
+let connectionIssue='';
+const SUPABASE_SDK_URLS=[
+ 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+ 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+];
+function loadSdk(url){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=url;script.async=true;
+  script.onload=()=>window.supabase?.createClient?resolve():reject(new Error('SDK unavailable'));
+  script.onerror=()=>reject(new Error('Could not load '+url));
+  document.head.appendChild(script);
+ });
+}
+async function connectSupabase(){
+ if(db)return true;
+ for(const url of SUPABASE_SDK_URLS){
+  try{
+   if(!window.supabase?.createClient)await loadSdk(url);
+   db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+   });
+   connectionIssue='';
+   return true;
+  }catch(err){connectionIssue=err.message;console.warn('VYBE connection:',err)}
+ }
+ connectionIssue='Unable to load the Supabase connection. Check your internet, disable content blockers or VPN temporarily, then reload.';
+ return false;
+}
+function authFeedback(message,success=false){
+ $('authMessage').className=success?'authsuccess':'autherror';
+ $('authMessage').textContent=message;
+}
+
+const songs=window.VYBE_TRACKS.slice();
+const legacyCount=songs.length;
+let unavailable={likes:[],recent:[],playlists:Object.create(null)};
+let playbackRequest=0;
+let mixIndexes=[],mixQueue=[],mixRequest=0;
+const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
+const metrics=import('./metrics.js?v=14').catch(()=>null);
+async function loadCloudCatalogue(){
+ const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
+ if(error)throw error;
+ songs.splice(legacyCount);
+ for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:'Streaming only; reuse not granted',credit:t.vybe_artists?.name||'',reuse:false});
+ initFilters();
+}
+
+const restoreIds=v=>v.map(id=>songs.findIndex(s=>s.id===id)).filter(valid);
+
+const $=id=>document.getElementById(id);
+const audio=$('audio');
+const valid=i=>Number.isInteger(i)&&i>=0&&i<songs.length;
+
+$('mixPrompts').onclick=event=>{
+ const button=event.target.closest('button');
+ if(button){$('mixPrompt').value=button.textContent;$('mixForm').requestSubmit()}
+};
+$('playMix').onclick=()=>{mixQueue=mixIndexes.slice();playSong(mixQueue[0],true)};
+$('mixForm').onsubmit=async event=>{
+ event.preventDefault();
+ const prompt=$('mixPrompt').value.trim(),request=++mixRequest;
+ if(!prompt)return;
+ $('mixSource').textContent='Building your mix…';
+ const tools=await mixTools;
+ if(request!==mixRequest)return;
+ if(!tools){$('mixSource').textContent='Mix is temporarily unavailable. Reload and try again.';return}
+ let mood=tools.localMood(prompt),online=false;
+ if(db&&user){
+  try{
+   const result=await db.functions.invoke('vybe-ai-mix',{body:{prompt}});
+   if(!result.error&&['Chill','Energy','Dream','Explore'].includes(result.data?.mood)){
+    mood=result.data.mood;online=true;
+   }
+  }catch{}
+ }
+ if(request!==mixRequest)return;
+ mixIndexes=tools.moodMix(songs,prompt,mood);
+ $('mixSource').textContent=mixIndexes.length?(online?'AI mix':'On-device mix')+' · '+mood+' · '+mixIndexes.length+' tracks':'Your catalogue has no tracks yet.';
+ $('mixResults').innerHTML=mixIndexes.map(i=>trackRow(songs[i],i)).join('');
+ $('playMix').hidden=!mixIndexes.length;
+};
+
+function safeRead(key,fallback){
+ try{
+  const v=JSON.parse(localStorage.getItem(key));
+  return v===null?fallback:v;
+ }catch{return fallback}
+}
+
+function normalLikes(v){
+ return Array.isArray(v)?[...new Set(restoreIds(v))]:[];
+}
+function normalRecent(v){
+ return Array.isArray(v)?[...new Set(restoreIds(v))].slice(0,8):[];
+}
+function normalPlaylists(v){
+ if(!Array.isArray(v))return [];
+ return v.map(p=>typeof p==='string'?
+  {name:p,tracks:[]}:p)
+ .filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.tracks))
+ .map(p=>({
+  name:p.name.slice(0,60),
+  tracks:[...new Set(restoreIds(p.tracks))]
+ }));
+}
+
+let favourites=normalLikes(safeRead('vybeLikes',[]));
+let playlists=normalPlaylists(safeRead('vybePlaylists',[]));
+let recent=normalRecent(safeRead('vybeRecent',[]));
+
+let current=0,started=false,shuffle=false,repeat=0;
+let user=null,cloudReady=false,authMode='signin';
+let cloudTimer=null,cloudRevision=0,cloudSaving=false;
+let guestSnapshot=null;
+let authBusy=false;
+
+function snapshot(){
+ return {
+  likes:[...new Set([...favourites.map(i=>songs[i].id),...unavailable.likes])],
+  playlists:playlists.map(p=>({name:p.name,tracks:[...new Set([...p.tracks.map(i=>songs[i].id),...(Object.hasOwn(unavailable.playlists,p.name)?unavailable.playlists[p.name]:[])])]})),
+  recent:[...new Set([...recent.map(i=>songs[i].id),...unavailable.recent])]
+ };
+}
+
+function applyLibrary(data){
+ const missing=ids=>(Array.isArray(ids)?ids:[]).filter(id=>!songs.some(s=>s.id===id));
+ unavailable={likes:missing(data.likes),recent:missing(data.recent),playlists:Object.fromEntries((Array.isArray(data.playlists)?data.playlists:[]).filter(p=>p&&typeof p.name==='string').map(p=>[p.name,missing(p.tracks)]))};
+ favourites=normalLikes(data.likes);
+ playlists=normalPlaylists(data.playlists);
+ recent=normalRecent(data.recent);
+ render();
+}
+
+function localSave(){
+ const state=snapshot();
+ localStorage.setItem('vybeLikes',JSON.stringify(state.likes));
+ localStorage.setItem('vybePlaylists',JSON.stringify(state.playlists));
+ localStorage.setItem('vybeRecent',JSON.stringify(state.recent));
+}
+
+function save(){
+ if(user){
+  if(!cloudReady)return;
+  cloudRevision++;
+  clearTimeout(cloudTimer);
+  cloudTimer=setTimeout(flushCloud,600);
+ }else{
+  localSave();
+ }
+}
+
+async function flushCloud(){
+ if(!db||!user||!cloudReady||cloudSaving)return;
+ cloudSaving=true;
+ const owner=user.id;
+ try{
+  while(user&&user.id===owner&&cloudReady){
+   const revision=cloudRevision;
+   const data=snapshot();
+   const {error}=await db.from('user_libraries').upsert({
+    user_id:owner,
+    likes:data.likes,
+    playlists:data.playlists,
+    recent:data.recent,
+    updated_at:new Date().toISOString()
+   },{onConflict:'user_id'});
+   if(error)throw error;
+   if(revision===cloudRevision){
+    $('libraryStatus').textContent='☁ Saved to your VYBE account';
+    break;
+   }
+  }
+ }catch(e){
+  console.error(e);
+  $('libraryStatus').textContent='⚠ Cloud save failed. Please retry.';
+ }finally{
+  cloudSaving=false;
+ }
+}
+
+function esc(t){
+ return String(t).replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;',
+  '"':'&quot;',"'":'&#39;'
+ })[c]);
+}
+
+function formatTime(s){
+ if(!Number.isFinite(s))return '0:00';
+ return Math.floor(s/60)+':'+
+ String(Math.floor(s%60)).padStart(2,'0');
+}
+
+function syncPlayer(){
+ const s=songs[current];
+ $('miniTitle').textContent=started?s.title:'Choose a song';
+ $('miniArtist').textContent=started?s.artist:'VYBE Music';
+ $('miniArt').textContent=started?s.emoji:'♫';
+ $('bigArt').textContent=started?s.emoji:'♫';
+ $('fullTitle').textContent=started?s.title:'Choose a song';
+ $('fullArtist').textContent=started?s.artist:'VYBE Music';
+ $('fullHeart').textContent=favourites.includes(current)?'♥':'♡';
+ $('fullHeart').classList.toggle('selected',favourites.includes(current));
+ updateButton();
+}
+
+async function playSong(i,fromMix=false){
+ if(!fromMix)mixQueue=[];
+ if(!valid(i))return;
+ const request=++playbackRequest, track=songs[i];
+ playbackFeedback('');
+ let url=track.url;
+ if(track.path){
+  if(!user)return openAuth('signin');
+  const {data,error}=await db.storage.from('vybe-music').createSignedUrl(track.path,300);
+  if(request!==playbackRequest)return;
+  if(error||!data?.signedUrl)return playbackFeedback('Track unavailable.');
+  url=data.signedUrl;
+ }
+ if(request!==playbackRequest)return;
+ current=i;started=true;
+ audio.src=url;
+ $('progress').value=0;
+ $('miniFill').style.width='0%';
+ $('elapsed').textContent='0:00';
+ $('duration').textContent='0:00';
+ syncPlayer();
+ try{
+  await audio.play();
+ }catch{
+  if(request===playbackRequest){updateButton();playbackFeedback('This track couldn’t play. Try another track.');}
+  return;
+ }
+ if(request!==playbackRequest)return;
+ void metrics.then(module=>module?.recordMetric(db,'play',track.id));
+ recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
+ save();
+ renderRecent();
+}
+
+function playbackFeedback(message){
+ $('playbackNotice').textContent=message;
+ $('fullPlaybackNotice').textContent=message;
+}
+
+function togglePlay(){
+ if(!started)return playSong(0);
+ if(audio.paused){
+  playbackFeedback('');
+  audio.play().catch(()=>playbackFeedback('Playback unavailable.'));
+ }else audio.pause();
+}
+
+function updateButton(){
+ const symbol=audio.paused?'▶':'⏸';
+ for(const id of ['miniPlay','fullPlay']){
+  $(id).textContent=symbol;
+  $(id).setAttribute('aria-label',audio.paused?'Play':'Pause');
+ }
+}
+
+function next(){
+ if(mixQueue.length){const nextIndex=mixQueue.indexOf(current)+1;if(nextIndex<mixQueue.length)playSong(mixQueue[nextIndex],true);else if(repeat===1)playSong(mixQueue[0],true);return}
+ if(shuffle&&songs.length>1){
+  let n;
+  do{n=Math.floor(Math.random()*songs.length)}
+  while(n===current);
+  playSong(n);
+ }else playSong((current+1)%songs.length);
+}
+
+function previous(){
+ if(audio.currentTime>3){audio.currentTime=0;return}
+ if(mixQueue.length){const previousIndex=mixQueue.indexOf(current)-1;if(previousIndex>=0)playSong(mixQueue[previousIndex],true);else audio.currentTime=0;return}
+ playSong((current-1+songs.length)%songs.length);
+}
+
+function seek(v){
+ if(Number.isFinite(audio.duration)&&audio.duration>0)
+  audio.currentTime=audio.duration*Number(v)/100;
+}
+
+function toggleShuffle(){
+ shuffle=!shuffle;
+ $('shuffleBtn').classList.toggle('selected',shuffle);
+}
+
+function toggleRepeat(){
+ repeat=(repeat+1)%3;
+ $('repeatLabel').textContent=[
+  'Repeat off','Repeat all','Repeat one'
+ ][repeat];
+ $('repeatBtn').classList.toggle('selected',repeat!==0);
+ $('repeatBtn').textContent=repeat===2?'↻₁':'↻';
+}
+
+audio.ontimeupdate=()=>{
+ $('elapsed').textContent=formatTime(audio.currentTime);
+ if(Number.isFinite(audio.duration)&&audio.duration>0){
+  const p=100*audio.currentTime/audio.duration;
+  $('progress').value=p;
+  $('miniFill').style.width=p+'%';
+ }
+};
+audio.onloadedmetadata=()=>{
+ $('duration').textContent=formatTime(audio.duration);
+};
+audio.onplay=updateButton;
+audio.onpause=updateButton;
+audio.onended=()=>{
+ if(repeat===2){
+  audio.currentTime=0;
+  audio.play().catch(updateButton);
+ }else if(mixQueue.length||repeat===1||shuffle||current<songs.length-1){
+  next();
+ }else updateButton();
+};
+
+function openNowPlaying(){
+ if(!started)playSong(0);
+ syncPlayer();
+ $('nowPlaying').classList.remove('hidden');
+ document.body.style.overflow='hidden';
+}
+function closeNowPlaying(){
+ $('nowPlaying').classList.add('hidden');
+ document.body.style.overflow='';
+}
+
+function trackRow(s,i,add=true){
+ return `<div class="track">
+ <button class="cover" aria-label="Play ${esc(s.title)}" onclick="playSong(${i})">${s.emoji}</button>
+ <button class="details" onclick="playSong(${i})">
+ <b>${esc(s.title)}</b>
+ <small>${esc(s.artist)} · ${esc(s.genre)}</small></button>
+ <button class="iconbtn ${favourites.includes(i)?'selected':''}"
+ aria-pressed="${favourites.includes(i)}" aria-label="${favourites.includes(i)?'Remove from liked songs':'Like track'}" onclick="like(${i})">${favourites.includes(i)?'♥':'♡'}</button>
+ ${add?`<button class="iconbtn"
+ aria-label="Add to playlist" onclick="choosePlaylist(${i})">＋</button>`:''}
+ <button class="iconbtn" aria-label="Track and licence information" onclick="showLicence(${i})">ⓘ</button>
+ </div>`;
+}
+
+function renderRecent(){
+ $('recentSection').hidden=!recent.length;
+ $('recent').innerHTML=recent.map(i=>trackRow(songs[i],i)).join('');
+}
+
+function render(){
+ $('startListening').hidden=!songs.length;
+ $('miniPlayer').hidden=!songs.length;
+ $('featured').innerHTML=songs.slice(0,6).map((s,i)=>`
+ <button class="card" onclick="playSong(${i})">
+ <div class="art">${s.artwork?'<img src="'+esc(s.artwork)+'" alt="" width="240" height="189">':s.emoji}</div>
+ <h3>${esc(s.title)}</h3>
+ <p>${esc(s.artist)}</p></button>`).join('') ||
+ '<p class="empty">No songs in the catalogue yet.</p>';
+
+ renderRecent();
+
+ $('likes').innerHTML=favourites.length?
+ favourites.map(i=>trackRow(songs[i],i)).join(''):
+ '<p class="empty">No liked songs yet.</p>';
+
+ $('playlists').innerHTML=playlists.length?
+ playlists.map((p,i)=>`
+ <div class="playlist"><div class="playlisthead">
+ <div><h3>🎵 ${esc(p.name)}</h3>
+ <small>${p.tracks.length} songs</small></div>
+ <button class="pill" onclick="openPlaylist(${i})">Open</button>
+ </div></div>`).join(''):
+ '<p class="empty">No playlists yet.</p>';
+
+ if(!$('search').classList.contains('hidden'))renderSearch();
+ if(!$('discover').classList.contains('hidden'))renderCatalogue();
+ syncPlayer();
+}
+
+function like(i){
+ if(!valid(i)||!canEdit())return;
+ favourites=favourites.includes(i)?
+ favourites.filter(x=>x!==i):[...favourites,i];
+ save();render();
+}
+
+function renderSearch(){
+ const q=$('query').value.toLowerCase().trim();
+ if(!q){$('results').replaceChildren();return}
+ const matches=songs.map((s,i)=>({s,i}))
+ .filter(x=>[
+  x.s.title,x.s.artist,x.s.album,x.s.genre,x.s.mood
+ ].join(' ').toLowerCase().includes(q));
+ $('results').innerHTML=matches.length?
+ matches.map(x=>trackRow(x.s,x.i)).join(''):
+ '<p class="empty">No songs found.</p>';
+}
+
+function showTab(id,btn){
+ if(!$('authScreen').classList.contains('hidden'))closeAuth();
+ if(!$('nowPlaying').classList.contains('hidden'))closeNowPlaying();
+ if(!$('modal').classList.contains('hidden'))closeModal();
+ document.querySelectorAll('main section').forEach(section=>section.classList.toggle('hidden',section.id!==id));
+ document.querySelectorAll('.standaloneNav button').forEach((button,index)=>{
+  button.classList.toggle('active',btn?button===btn:['home','search','discover','library','mix'][index]===id);
+ });
+ document.querySelectorAll('[data-music-tab]').forEach(button=>{
+  const selected=button.dataset.musicTab===(id==='discover'?'home':id);
+  if(selected)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ });
+ if(id==='search')renderSearch();
+ if(id==='discover')renderCatalogue();
+ document.querySelector('main').scrollTop=0;
+ window.scrollTo(0,0);
+}
+
+function filterMood(m){
+ ['genreFilter','artistFilter','albumFilter','rightsFilter']
+ .forEach(id=>$(id).value='All');
+ showTab('discover');
+ const matches=songs.map((s,i)=>({s,i}))
+ .filter(x=>m==='All'||x.s.mood===m);
+ $('allTracks').innerHTML=matches.map(
+  x=>trackRow(x.s,x.i)).join('')||
+ '<p class="empty">No tracks for this mood.</p>';
+ $('catalogueCount').textContent=
+ m==='All'?'All tracks':m+' mood tracks';
+}
+
+function fillFilter(id,values,label){
+ $(id).innerHTML=
+ `<option value="All">All ${esc(label)}</option>`+
+ [...new Set(values)].sort().map(v=>
+ `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+
+function initFilters(){
+ fillFilter('genreFilter',songs.map(s=>s.genre),'genres');
+ fillFilter('artistFilter',songs.map(s=>s.artist),'artists');
+ fillFilter('albumFilter',songs.map(s=>s.album),'albums');
+}
+
+function renderCatalogue(){
+ const g=$('genreFilter').value;
+ const a=$('artistFilter').value;
+ const al=$('albumFilter').value;
+ const r=$('rightsFilter').value;
+ const matches=songs.map((s,i)=>({s,i}))
+ .filter(x=>
+ (g==='All'||x.s.genre===g)&&
+ (a==='All'||x.s.artist===a)&&
+ (al==='All'||x.s.album===al)&&
+ (r==='All'||x.s.rights===r));
+
+ $('catalogueCount').textContent=matches.length+' tracks found';
+ $('allTracks').innerHTML=matches.length?
+ matches.map(x=>trackRow(x.s,x.i)).join(''):
+ '<p class="empty">No matching tracks.</p>';
+
+ const artists=[...new Set(songs.map(s=>s.artist))];
+ $('artists').innerHTML=artists.map(a=>{
+  const i=songs.findIndex(s=>s.artist===a);
+  return `<button class="card" onclick="browseArtist(${i})">
+  <div class="art">🎤</div>
+  <h3>${esc(a)}</h3>
+  <p>${songs.filter(s=>s.artist===a).length} tracks</p>
+  </button>`;
+ }).join('');
+
+ const albums=[...new Set(songs.map(s=>s.album))];
+ $('albums').innerHTML=albums.map(a=>{
+  const i=songs.findIndex(s=>s.album===a);
+  return `<button class="card" onclick="browseAlbum(${i})">
+  <div class="art">💿</div>
+  <h3>${esc(a)}</h3>
+  <p>${songs.filter(s=>s.album===a).length} tracks</p>
+  </button>`;
+ }).join('');
+}
+
+function browseArtist(i){
+ ['genreFilter','albumFilter','rightsFilter']
+ .forEach(id=>$(id).value='All');
+ $('artistFilter').value=songs[i].artist;
+ renderCatalogue();window.scrollTo(0,0);
+}
+function browseAlbum(i){
+ ['genreFilter','artistFilter','rightsFilter']
+ .forEach(id=>$(id).value='All');
+ $('albumFilter').value=songs[i].album;
+ renderCatalogue();window.scrollTo(0,0);
+}
+
+function canEdit(){
+ if(user&&!cloudReady){
+  alert('Please wait for your cloud library to load.');
+  return false;
+ }
+ return true;
+}
+
+function createPlaylist(){
+ if(!canEdit())return;
+ const name=prompt('Enter playlist name:');
+ if(!name||!name.trim())return;
+ playlists.push({name:name.trim().slice(0,60),tracks:[]});
+ save();render();
+}
+
+function openModal(html){
+ $('modalContent').innerHTML=html;
+ $('modal').classList.remove('hidden');
+}
+function closeModal(){
+ $('modal').classList.add('hidden');
+}
+
+function choosePlaylist(i){
+ if(!valid(i)||!canEdit())return;
+ if(!playlists.length){
+  if(confirm('Create a playlist first?')){
+   createPlaylist();
+   if(!playlists.length)return;
+  }else return;
+ }
+ openModal('<h2>Add to Playlist</h2>'+
+ playlists.map((p,j)=>`
+ <button class="sheetitem" onclick="addToPlaylist(${j},${i})">
+ 🎵 ${esc(p.name)}</button>`).join(''));
+}
+
+function addToPlaylist(p,i){
+ if(!playlists[p]||!valid(i)||!canEdit())return;
+ if(!playlists[p].tracks.includes(i))
+  playlists[p].tracks.push(i);
+ save();render();closeModal();
+}
+
+function removeFromPlaylist(p,i){
+ if(!playlists[p]||!canEdit())return;
+ playlists[p].tracks=playlists[p].tracks.filter(x=>x!==i);
+ save();render();openPlaylist(p);
+}
+
+function deletePlaylist(p){
+ if(!canEdit()||!confirm('Delete this playlist?'))return;
+ playlists.splice(p,1);
+ save();render();closeModal();
+}
+
+function openPlaylist(p){
+ const list=playlists[p];
+ if(!list)return;
+ const tracks=list.tracks.filter(valid);
+ openModal(`<h2>${esc(list.name)}</h2>
+ <p class="muted">${tracks.length} songs</p>`+
+ (tracks.length?tracks.map(i=>`
+ <div class="track">
+ <button class="cover" aria-label="Play ${esc(songs[i].title)}" onclick="playSong(${i})">${songs[i].emoji}</button>
+ <button class="details" onclick="playSong(${i})">
+ <b>${esc(songs[i].title)}</b>
+ <small>${esc(songs[i].artist)}</small></button>
+ <button class="pill" onclick="removeFromPlaylist(${p},${i})">
+ Remove</button></div>`).join(''):
+ '<p class="empty">Add songs using ＋ in Discover.</p>')+
+ `<p><button class="pill" onclick="deletePlaylist(${p})">
+ Delete Playlist</button></p>`);
+}
+
+function showLicence(i){
+ if(!valid(i))return;
+ const s=songs[i];
+ openModal(`<h2>Track &amp; Licence</h2>
+ <p><b>${esc(s.title)}</b><br>
+ <span class="muted">${esc(s.artist)}</span></p>
+ <p style="line-height:1.8;font-size:13px">
+ <b>Album:</b> ${esc(s.album)}<br>
+ <b>Genre:</b> ${esc(s.genre)}<br>
+ <b>Status:</b> ${esc(s.rights)}<br>
+ <b>Licence:</b> ${esc(s.licence)}<br>
+ <b>Credit:</b> ${esc(s.credit)}</p>
+
+ <a href="MUSIC-RIGHTS.txt" target="_blank" rel="noopener">View catalogue credits and permissions</a>`);
+}
+
+/* VYBE ACCOUNT SYSTEM */
+
+let smsTarget=null;
+async function otpAction(button,run){
+ button.disabled=true;
+ try{if(!await connectSupabase())throw Error(connectionIssue);await run()}
+ catch(e){$('phoneMsg').textContent=e.message}finally{button.disabled=false}
+}
+$('otpSend').onclick=e=>otpAction(e.currentTarget,async()=>{
+ const phone=$('phone').value.replace(/[ ()-]/g,'');
+ if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Enter country code and number, such as +91 followed by 10 digits.');
+ smsTarget=null;
+ const owner=user?.id||null;
+ const result=owner?await db.auth.updateUser({phone}):await db.auth.signInWithOtp({phone});
+ if(result.error)throw result.error;
+ smsTarget={phone,owner};$('phoneMsg').textContent='SMS requested. Enter the code here.';
+});
+$('otpVerify').onclick=e=>otpAction(e.currentTarget,async()=>{
+ if(!smsTarget||smsTarget.owner!==(user?.id||null))throw Error('Request a new code first.');
+ const {phone,owner}=smsTarget;
+ const {data,error}=await db.auth.verifyOtp({phone,token:$('smsCode').value.trim(),type:owner?'phone_change':'sms'});
+ if(error)throw error;
+ smsTarget=null;$('smsCode').value='';$('phoneMsg').textContent='Number verified.';
+ if(data.user)await activateUser(data.user);
+ closeAuth();closeModal();
+});
+function linkPhone(){
+ closeModal();openAuth();$('phoneBox').open=true;$('phone').focus();
+}
+function openAuth(mode='signin'){
+ authMode=mode;
+ $('authForm').hidden=!!user;$('authSwitch').hidden=!!user;$('phoneBox').open=!!user;
+ $('authScreen').classList.remove('hidden');
+ updateAuthScreen();
+}
+
+function closeAuth(){
+ smsTarget=null;$('smsCode').value='';$('phoneMsg').textContent='';
+ $('authScreen').classList.add('hidden');
+ $('authMessage').textContent='';
+}
+
+function updateAuthScreen(){
+ const signup=authMode==='signup';
+ $('authHeading').textContent=signup?
+ 'Create account':'Sign in';
+ $('authDescription').textContent=signup?
+ 'Confirm your email to activate your account.':
+ '';
+ $('authSubmit').textContent=signup?'Create account':'Sign in';
+ $('authSwitch').textContent=signup?
+ 'Back to sign in':
+ 'Create an account';
+ $('authPassword').autocomplete=signup?
+ 'new-password':'current-password';
+ $('authMessage').textContent='';
+}
+
+function switchAuth(){
+ authMode=authMode==='signin'?'signup':'signin';
+ updateAuthScreen();
+}
+
+async function submitAuth(e){
+ e.preventDefault();
+ if(authBusy)return;
+ if(!db && !await connectSupabase()){
+  authFeedback(connectionIssue);
+  return;
+ }
+ const email=$('authEmail').value.trim();
+ const password=$('authPassword').value;
+ const signup=authMode==='signup';
+ authBusy=true;
+ $('authSubmit').disabled=true;
+ $('authMessage').textContent='Please wait...';
+ try{
+  let result;
+  if(signup){
+   result=await db.auth.signUp({
+    email,password,
+    options:{emailRedirectTo:location.origin+location.pathname}
+   });
+  }else{
+   result=await db.auth.signInWithPassword({email,password});
+  }
+  if(result.error)throw result.error;
+  if(signup&&!result.data.session){
+   authFeedback('Account created. Check your email for the confirmation link, then return to VYBE and sign in.',true);
+  }else{
+   authFeedback('Signed in successfully.',true);
+   if(result.data.user)await activateUser(result.data.user);
+   closeAuth();
+  }
+ }catch(err){
+  const message=err?.message||'Authentication failed.';
+  authFeedback(message==='Load failed'?'Network request failed. Check your Supabase project is running, your internet connection, and that the project URL is correct.':message);
+ }finally{
+  authBusy=false;
+  $('authSubmit').disabled=false;
+ }
+}
+
+let activationQueue=Promise.resolve();
+function activateUser(newUser){
+ const run=activationQueue.then(()=>activateUserOnce(newUser));
+ activationQueue=run.catch(()=>{});
+ return run;
+}
+async function activateUserOnce(newUser){
+ if(!db||!newUser)return;
+ if(user&&user.id===newUser.id&&cloudReady){user=newUser;return;}
+ if(user&&user.id!==newUser.id)await deactivateUser();
+
+ if(!user)guestSnapshot=snapshot();
+ user=newUser;
+ cloudReady=false;
+ $('accountButton').textContent='My Account';
+ $('libraryStatus').textContent='Loading your cloud library...';
+
+ try{
+  await loadCloudCatalogue();
+  const {data,error}=await db.from('user_libraries')
+   .select('likes,playlists,recent')
+   .eq('user_id',newUser.id)
+   .maybeSingle();
+
+  if(error)throw error;
+  if(!user||user.id!==newUser.id)return;
+
+  if(data){
+   applyLibrary(data);
+   cloudReady=true;
+   $('libraryStatus').textContent='☁ Your cloud library';
+  }else{
+   const local=guestSnapshot;
+   const hasLocal=local.likes.length||
+    local.playlists.length||local.recent.length;
+
+   let chosen={likes:[],playlists:[],recent:[]};
+   if(hasLocal&&confirm(
+    'Import your existing playlists, likes and recent songs into this account?'
+   )){
+    chosen=local;
+   }
+
+   const {error:writeError}=await db.from('user_libraries')
+    .upsert({
+     user_id:newUser.id,
+     likes:chosen.likes,
+     playlists:chosen.playlists,
+     recent:chosen.recent
+    },{onConflict:'user_id',ignoreDuplicates:true});
+
+   if(writeError)throw writeError;
+   const {data:stored,error:readError}=await db.from('user_libraries').select('likes,playlists,recent').eq('user_id',newUser.id).single();
+   if(readError)throw readError;
+   if(!user||user.id!==newUser.id)return;
+   applyLibrary(stored);
+   cloudReady=true;
+   $('libraryStatus').textContent='☁ Your cloud library';
+  }
+ }catch(err){
+  console.error(err);
+  $('libraryStatus').textContent='⚠ Cloud loading failed';
+  alert('Could not load your cloud library: '+err.message);
+ }
+}
+
+async function deactivateUser(){
+ clearTimeout(cloudTimer);
+ if(cloudSaving){
+  await new Promise(resolve=>{
+   const check=()=>{
+    if(!cloudSaving)resolve();
+    else setTimeout(check,100);
+   };
+   check();
+  });
+ }
+ mixRequest++;mixIndexes=[];mixQueue=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
+ playbackRequest++;playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.splice(legacyCount);initFilters();
+ user=null;
+ cloudReady=false;
+ cloudRevision=0;
+ if(guestSnapshot){
+  applyLibrary(guestSnapshot);
+  guestSnapshot=null;
+ }
+ $('accountButton').textContent='Account';
+ $('libraryStatus').textContent='Your library is saved on this device.';
+}
+
+function openAccount(){
+ if(!user){
+  openAuth('signin');
+  return;
+ }
+ openModal(`<h2>Account</h2>
+ <div class="accountpanel">
+ <p><b>Signed in as</b><br>${esc(user.email||user.phone||'VYBE User')}</p>
+ <p class="muted">${cloudReady?'Your music library is linked to your account.':'Cloud library not loaded. Reopen the app to retry.'}</p>
+ ${user.phone?'':'<p><button class="pill" onclick="linkPhone()">Link mobile number</button></p>'}
+ <button class="primary" onclick="retryCloudSave()">
+ Sync library</button>
+ <p><button class="pill" onclick="signOut()">Sign out</button></p>
+ </div>`);
+}
+
+async function retryCloudSave(){
+ if(!cloudReady)return alert('Cloud library is not ready.');
+ cloudRevision++;
+ await flushCloud();
+ alert($('libraryStatus').textContent);
+}
+
+async function signOut(){
+ if(!db)return;
+ if(!confirm('Log out of your VYBE account?'))return;
+ if(cloudReady){
+  cloudRevision++;
+  await flushCloud();
+  if($('libraryStatus').textContent.includes('failed')){
+   alert('Cloud sync failed. Please retry before logging out.');
+   return;
+  }
+ }
+ const {error}=await db.auth.signOut();
+ if(error)return alert(error.message);
+ await deactivateUser();
+ closeModal();
+}
+
+async function initAuth(){
+ $('libraryStatus').textContent='Connecting to VYBE cloud...';
+ if(!await connectSupabase()){
+  $('libraryStatus').textContent='Local library mode. '+connectionIssue;
+  return;
+ }
+ try{
+  const {data,error}=await db.auth.getUser();
+  if(error){
+   console.warn('Supabase session:',error.message);
+   $('libraryStatus').textContent='Local library ready. Sign in to sync.';
+  }else if(data?.user){
+   await activateUser(data.user);
+  }else{
+   $('libraryStatus').textContent='Local library ready. Sign in to sync.';
+  }
+  db.auth.onAuthStateChange((event,session)=>{
+   if(event==='SIGNED_OUT')setTimeout(()=>deactivateUser(),0);
+   if(event==='SIGNED_IN'&&session?.user)
+    setTimeout(()=>activateUser(session.user),0);
+  });
+ }catch(err){
+  console.error('VYBE startup connection error:',err);
+  $('libraryStatus').textContent='Local library ready. Cloud connection failed; retry by reloading.';
+ }
+}
+
+initFilters();
+showTab('home');
+render();
+initAuth();
