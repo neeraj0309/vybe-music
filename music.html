@@ -8,6 +8,7 @@
 <title>VYBE Music</title>
 <link rel="stylesheet" href="premium.css?v=14">
 <link rel="stylesheet" href="launch.css?v=14.4">
+<link rel="stylesheet" href="lyrics.css?v=14.8">
 </head>
 <body class="music">
 <script>if(new URLSearchParams(location.search).get("embedded")==="1"&&window.parent!==window)document.body.classList.add("embedded");</script>
@@ -32,6 +33,7 @@ onclick="openAccount()">Account</button>
 <div class="record" aria-hidden="true"></div>
 <h1>Music</h1>
 <button id="startListening" class="primary" onclick="playSong(0)">Play featured</button>
+<button id="signInForMusic" class="primary" onclick="openAuth('signin')" hidden>Sign in to listen</button>
 </div>
 <div class="chips" aria-label="Browse by mood">
 <button onclick="filterMood('Chill')">Chill</button>
@@ -141,6 +143,11 @@ onclick="openNowPlaying()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="tr
 </div>
 
 <div class="bigart" id="bigArt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#wave"></use></svg></div>
+<section id="lyricsPanel" class="lyricsPanel" aria-label="Lyrics" tabindex="0" hidden>
+<p id="lyricsStatus" role="status"></p>
+<div id="lyricsText" class="lyricsText" dir="auto"></div>
+<p id="lyricsCredit" class="lyricsCredit" hidden><span id="lyricsCreditText"></span> <a id="lyricsSource" target="_blank" rel="noopener noreferrer" hidden>Lyrics source</a></p>
+</section>
 <div class="songhead">
 <div>
 <h2 id="fullTitle">Choose a song</h2>
@@ -168,6 +175,7 @@ onclick="togglePlay()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" 
 
 <p id="fullPlaybackNotice" class="playbackNotice" role="status"></p>
 <div class="playerbottom">
+<button type="button" id="showLyrics" aria-controls="lyricsPanel" aria-expanded="false" onclick="toggleLyrics()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#comment"></use></svg>Lyrics</button>
 <button onclick="choosePlaylist(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#plus"></use></svg>Playlist</button>
 <button onclick="showLicence(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#info"></use></svg>Track Info</button>
 </div>
@@ -217,6 +225,6 @@ onclick="switchAuth()">Create an account</button>
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14.4"></script>
+<script src="music.js?v=14.8"></script>
 </body>
 </html>

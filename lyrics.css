@@ -1,0 +1,34 @@
+/* Lyrics in Now Playing and Studio */
+.music .lyricsPanel {
+  min-height: 180px;
+  height: clamp(180px, 34dvh, 330px);
+  margin: 12px 0;
+  padding: clamp(14px, 4vw, 22px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #223938, #182527);
+}
+.lyricsText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(19px, 5vw, 27px);
+  line-height: 1.58;
+  font-weight: 720;
+}
+.lyricsCredit { font-size: 13px; }
+.lyricsCredit a { color: var(--aqua); }
+#lyricsStatus:empty, #lyricsEditStatus:empty { display: none; }
+.music #showLyrics[aria-expanded="true"] { background: var(--aqua); color: #14292a; }
+.lyricsDialog {
+  width: min(calc(100% - 24px), 620px);
+  max-height: 92dvh;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.lyricsDialog::backdrop { background: #000a; }
+.lyricsDialog .row { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), msg=t=>{$('status').textContent=t;$('actionStatus').textContent=t};let db,admin=false;const check=r=>{if(r.error)throw r.error;return r.data};const run=fn=>async e=>{e?.preventDefault();try{await fn(e)}catch(err){msg(err.message||String(err))}};async function gate(){
- admin=false;showPanel(null);$('reports').replaceChildren();$('accountRows').replaceChildren();$('metrics').replaceChildren();
+ admin=false;$('lyricsDialog').close();showPanel(null);$('reports').replaceChildren();$('accountRows').replaceChildren();$('metrics').replaceChildren();
  $('adminTabs').hidden=$('logout').hidden=true;$('login').hidden=false;
  const {session}=check(await db.auth.getSession());
  if(!session){msg('');return}
@@ -53,7 +53,65 @@ let catalogue=[], selected=new Set();
 function eligible(r){const today=new Date().toISOString().slice(0,10);return r.verified&&r.streaming_allowed&&r.commercial_allowed&&r.territory?.trim().toLowerCase()==='worldwide'&&r.valid_from&&r.valid_from<=today&&(!r.valid_until||r.valid_until>=today)}
 function visible(){return catalogue.filter(t=>(t.title+' '+(t.vybe_artists?.name||'')).toLowerCase().includes($('search').value.toLowerCase()))}
 async function list(){if(!admin)return;catalogue=check(await db.from('vybe_tracks').select('id,title,audio_path,is_published,vybe_artists(name),vybe_music_rights(*)').order('created_at',{ascending:false}));selected=new Set([...selected].filter(id=>catalogue.some(t=>t.id===id)));draw()}
-function draw(){$('selectionCount').textContent=selected.size+' selected';$('tracks').replaceChildren();const rows=visible();$('selectall').checked=rows.length>0&&rows.every(t=>selected.has(t.id));for(const t of rows){const a=document.createElement('article'),h=document.createElement('strong'),c=document.createElement('input');c.type='checkbox';c.checked=selected.has(t.id);c.setAttribute('aria-label','Select '+t.title);c.onchange=()=>{if(c.checked)selected.add(t.id);else selected.delete(t.id);$('selectall').checked=rows.every(x=>selected.has(x.id));$('selectionCount').textContent=selected.size+' selected'};h.textContent=t.title+' — '+(t.vybe_artists?.name||'Unknown artist')+' · '+(t.is_published?'Published':'Draft');a.append(c,h);for(const r of t.vybe_music_rights||[]){const p=document.createElement('p');p.textContent=[r.rights_holder,r.licence_reference,r.territory,r.valid_from,r.valid_until||'No expiry',r.verified?'Verified':'Unverified',r.streaming_allowed?'Streaming allowed':'No streaming',r.commercial_allowed?'Commercial allowed':'No commercial permission'].join(' | ');a.append(p)}if(t.audio_path){const b=document.createElement('button');b.textContent='Preview audio';b.onclick=run(async()=>{const data=check(await db.storage.from('vybe-music').createSignedUrl(t.audio_path,600));let audio=a.querySelector('audio');if(!audio){audio=document.createElement('audio');audio.controls=true;a.append(audio)}audio.src=data.signedUrl;await audio.play()});a.append(b)}$('tracks').append(a)}if(!rows.length)$('tracks').textContent='No matching tracks.'}
+function draw(){$('selectionCount').textContent=selected.size+' selected';$('tracks').replaceChildren();const rows=visible();$('selectall').checked=rows.length>0&&rows.every(t=>selected.has(t.id));for(const t of rows){const a=document.createElement('article'),h=document.createElement('strong'),c=document.createElement('input');c.type='checkbox';c.checked=selected.has(t.id);c.setAttribute('aria-label','Select '+t.title);c.onchange=()=>{if(c.checked)selected.add(t.id);else selected.delete(t.id);$('selectall').checked=rows.every(x=>selected.has(x.id));$('selectionCount').textContent=selected.size+' selected'};h.textContent=t.title+' — '+(t.vybe_artists?.name||'Unknown artist')+' · '+(t.is_published?'Published':'Draft');a.append(c,h);const lyrics=document.createElement('button');lyrics.type='button';lyrics.textContent='Edit lyrics';lyrics.setAttribute('aria-label','Edit lyrics for '+t.title);lyrics.onclick=()=>openLyricsEditor(t);a.append(lyrics);for(const r of t.vybe_music_rights||[]){const p=document.createElement('p');p.textContent=[r.rights_holder,r.licence_reference,r.territory,r.valid_from,r.valid_until||'No expiry',r.verified?'Verified':'Unverified',r.streaming_allowed?'Streaming allowed':'No streaming',r.commercial_allowed?'Commercial allowed':'No commercial permission'].join(' | ');a.append(p)}if(t.audio_path){const b=document.createElement('button');b.textContent='Preview audio';b.onclick=run(async()=>{const data=check(await db.storage.from('vybe-music').createSignedUrl(t.audio_path,600));let audio=a.querySelector('audio');if(!audio){audio=document.createElement('audio');audio.controls=true;a.append(audio)}audio.src=data.signedUrl;await audio.play()});a.append(b)}$('tracks').append(a)}if(!rows.length)$('tracks').textContent='No matching tracks.'}
+const lyricsDialog=$('lyricsDialog'), lyricsForm=$('lyricsForm');
+let lyricsEdit=null, lyricsRevision=0;
+
+async function openLyricsEditor(track){
+ if(!admin)return;
+ const revision=++lyricsRevision;
+ lyricsEdit=track;
+ lyricsForm.reset();
+ $('lyricsEditTrack').textContent=track.title;
+ $('lyricsEditStatus').textContent='Loading…';
+ $('lyricsSave').disabled=true;
+ $('lyricsRemove').hidden=true;
+ $('lyricsRemove').disabled=false;
+ lyricsDialog.showModal();
+ try{
+  const data=check(await db.from('vybe_track_lyrics').select('body,credit,source_url').eq('track_id',track.id).maybeSingle());
+  if(revision!==lyricsRevision||!lyricsDialog.open)return;
+  $('lyricsBody').value=data?.body||'';
+  $('lyricsAuthor').value=data?.credit||'';
+  $('lyricsLink').value=data?.source_url||'';
+  $('lyricsRemove').hidden=!data;
+  $('lyricsSave').disabled=false;
+  $('lyricsEditStatus').textContent='';
+ }catch(err){
+  if(revision===lyricsRevision&&lyricsDialog.open)$('lyricsEditStatus').textContent=err.code==='PGRST205'?'Run the lyrics database update first.':err.message;
+ }
+}
+$('lyricsCancel').onclick=()=>lyricsDialog.close();
+lyricsDialog.addEventListener('close',()=>{lyricsRevision++;lyricsEdit=null;});
+
+async function writeLyrics(remove){
+ const track=lyricsEdit;
+ if(!admin||!track||$('lyricsSave').disabled)return;
+ const body=$('lyricsBody').value.trim(), credit=$('lyricsAuthor').value.trim(), source=$('lyricsLink').value.trim();
+ if(!remove&&(!body||!credit||!$('lyricsPermission').checked||source&&!source.startsWith('https://'))){
+  $('lyricsEditStatus').textContent='Enter the lyrics and credit, confirm permission, and use an HTTPS source link if you provide one.';
+  return;
+ }
+ const revision=lyricsRevision;
+ $('lyricsSave').disabled=$('lyricsRemove').disabled=true;
+ try{
+  if(remove)check(await db.from('vybe_track_lyrics').delete().eq('track_id',track.id));
+  else check(await db.from('vybe_track_lyrics').upsert({track_id:track.id,body,credit,source_url:source||null},{onConflict:'track_id'}));
+  if(revision===lyricsRevision&&lyricsDialog.open){
+   lyricsDialog.close();
+   msg(remove?'Lyrics removed from '+track.title+'.':'Lyrics saved for '+track.title+'.');
+  }
+ }catch(err){
+  if(revision===lyricsRevision&&lyricsDialog.open)$('lyricsEditStatus').textContent=err.message;
+ }finally{
+  if(revision===lyricsRevision){
+   $('lyricsSave').disabled=$('lyricsRemove').disabled=false;
+  }
+ }
+}
+lyricsForm.onsubmit=event=>{event.preventDefault();void writeLyrics(false)};
+$('lyricsRemove').onclick=()=>{if(confirm('Remove lyrics for this track?'))void writeLyrics(true)};
+
 $('search').oninput=()=>{selected=new Set([...selected].filter(id=>catalogue.some(t=>t.id===id)));draw()};$('selectall').onchange=()=>{for(const t of visible()){if($('selectall').checked)selected.add(t.id);else selected.delete(t.id)}draw()};
 let managing=false;function action(fn){return run(async()=>{if(!admin||busy||managing)return;const rows=catalogue.filter(t=>selected.has(t.id));if(!rows.length)throw Error('Select tracks first.');managing=true;msg('Processing '+rows.length+' tracks…');for(const id of ['publish','unpublish','verify','refresh','save','logout'])$(id).disabled=true;try{await fn(rows)}finally{managing=false;for(const id of ['publish','unpublish','verify','refresh','save','logout'])$(id).disabled=false;await list()}})}
 $('publish').onclick=action(async rows=>{const ready=rows.filter(t=>t.audio_path&&t.vybe_music_rights.some(eligible));const skipped=rows.filter(t=>!ready.includes(t));if(!ready.length)throw Error('0 published; '+skipped.length+' skipped: missing verified current worldwide commercial streaming rights or audio.');if(!confirm('Publish '+ready.length+' tracks; skip '+skipped.length+'?'))return;check(await db.from('vybe_tracks').update({is_published:true}).in('id',ready.map(t=>t.id)));ready.forEach(t=>selected.delete(t.id));msg(ready.length+' publishing flags updated; '+skipped.length+' skipped (rights or audio). Listener access remains subject to database checks.')});

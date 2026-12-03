@@ -36,17 +36,17 @@ function authFeedback(message,success=false){
  $('authMessage').textContent=message;
 }
 
-const songs=window.VYBE_TRACKS.slice();
-const legacyCount=songs.length;
+const songs=[];
 let unavailable={likes:[],recent:[],playlists:Object.create(null)};
 let playbackRequest=0;
+let lyricsRequest=0, lyricsTrack=null;
 let mixIndexes=[],mixQueue=[],mixRequest=0;
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
 async function loadCloudCatalogue(){
  const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
  if(error)throw error;
- songs.splice(legacyCount);
+ songs.length=0;
  for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:'Streaming only; reuse not granted',credit:t.vybe_artists?.name||'',reuse:false});
  initFilters();
 }
@@ -225,6 +225,8 @@ function syncPlayer(){
  $('fullHeart').classList.toggle('selected',liked);
  $('fullHeart').setAttribute('aria-pressed',String(liked));
  updateMusicIcon('fullHeart','heart',liked?'Remove from liked songs':'Like track');
+ $('showLyrics').disabled=!started;
+ if(!$('lyricsPanel').hidden)void renderLyrics(started?s:null);
  updateButton();
 }
 
@@ -338,6 +340,48 @@ audio.onended=()=>{
  }else updateButton();
 };
 
+function toggleLyrics(){
+ setLyricsOpen($('lyricsPanel').hidden);
+}
+
+function setLyricsOpen(open){
+ $('lyricsPanel').hidden=!open;
+ $('bigArt').hidden=open;
+ $('showLyrics').setAttribute('aria-expanded',String(open));
+ if(open)void renderLyrics(started?songs[current]:null);
+ else{lyricsRequest++;lyricsTrack=null;}
+}
+
+async function renderLyrics(track){
+ const id=track?.id||'';
+ if(lyricsTrack===id)return;
+ lyricsTrack=id;
+ const request=++lyricsRequest;
+ const panel=$('lyricsPanel'), status=$('lyricsStatus'), body=$('lyricsText'), credit=$('lyricsCredit'), source=$('lyricsSource');
+ panel.scrollTop=0;
+ body.textContent='';
+ credit.hidden=source.hidden=true;
+ source.removeAttribute('href');
+ status.textContent=!id?'Choose a song.':'Loading lyrics…';
+ if(!id)return;
+ try{
+  const {data,error}=await db.from('vybe_track_lyrics').select('body,credit,source_url').eq('track_id',id).maybeSingle();
+  if(request!==lyricsRequest)return;
+  if(error)throw error;
+  if(!data){status.textContent='Lyrics aren’t available for this song yet.';return}
+  status.textContent='';
+  body.textContent=data.body;
+  $('lyricsCreditText').textContent=data.credit;
+  if(data.source_url?.startsWith('https://')){
+   source.href=data.source_url;
+   source.hidden=false;
+  }
+  credit.hidden=false;
+ }catch{
+  if(request===lyricsRequest)status.textContent='Couldn’t load lyrics. Close Lyrics and open it again to retry.';
+ }
+}
+
 function openNowPlaying(){
  if(!started)playSong(0);
  syncPlayer();
@@ -345,6 +389,7 @@ function openNowPlaying(){
  document.body.style.overflow='hidden';
 }
 function closeNowPlaying(){
+ setLyricsOpen(false);
  $('nowPlaying').classList.add('hidden');
  document.body.style.overflow='';
 }
@@ -370,13 +415,14 @@ function renderRecent(){
 
 function render(){
  $('startListening').hidden=!songs.length;
+ $('signInForMusic').hidden=Boolean(user)||Boolean(songs.length);
  $('miniPlayer').hidden=!songs.length;
  $('featured').innerHTML=songs.slice(0,6).map((s,i)=>`
  <button class="card" onclick="playSong(${i})">
  <div class="art">${trackArtwork(s)}</div>
  <h3>${esc(s.title)}</h3>
  <p>${esc(s.artist)}</p></button>`).join('') ||
- '<p class="empty">No songs in the catalogue yet.</p>';
+ (user?'<p class="empty">No songs in the catalogue yet.</p>':'');
 
  renderRecent();
 
@@ -786,8 +832,9 @@ async function deactivateUser(){
   });
  }
  mixRequest++;mixIndexes=[];mixQueue=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
- playbackRequest++;playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.splice(legacyCount);initFilters();
+ playbackRequest++;playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.length=0;initFilters();
  user=null;
+ closeNowPlaying();
  cloudReady=false;
  cloudRevision=0;
  if(guestSnapshot){
@@ -867,5 +914,5 @@ async function initAuth(){
 
 initFilters();
 showTab('home');
-render();
+applyLibrary({likes:safeRead('vybeLikes',[]),playlists:safeRead('vybePlaylists',[]),recent:safeRead('vybeRecent',[])});
 initAuth();
