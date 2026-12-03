@@ -44,10 +44,10 @@ let mixIndexes=[],mixQueue=[],mixRequest=0;
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
 async function loadCloudCatalogue(){
- const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
+ const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
  if(error)throw error;
  songs.length=0;
- for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:'Streaming only; reuse not granted',credit:t.vybe_artists?.name||'',reuse:false});
+ for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:t.public_licence||'Streaming only; reuse not granted',credit:t.public_credit||t.vybe_artists?.name||'',licenceUrl:t.public_licence_url,sourceUrl:t.public_source_url,hasCredits:Boolean(t.public_credit),reuse:false});
  initFilters();
 }
 
@@ -635,6 +635,10 @@ function openPlaylist(p){
  Delete Playlist</button></p>`);
 }
 
+function creditLink(url,label){
+ return url?.startsWith('https://')?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a></p>`:'';
+}
+
 function showLicence(i){
  if(!valid(i))return;
  const s=songs[i];
@@ -648,7 +652,9 @@ function showLicence(i){
  <b>Licence:</b> ${esc(s.licence)}<br>
  <b>Credit:</b> ${esc(s.credit)}</p>
 
- <a href="MUSIC-RIGHTS.txt" target="_blank" rel="noopener">View catalogue credits and permissions</a>`);
+ ${creditLink(s.sourceUrl,'Original track')}
+ ${creditLink(s.licenceUrl,'Licence terms')}
+ ${s.hasCredits?'':'<a href="MUSIC-RIGHTS.txt" target="_blank" rel="noopener">View catalogue credits and permissions</a>'}`);
 }
 
 /* VYBE ACCOUNT SYSTEM */

@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VYBE Admin Studio</title><link rel="stylesheet" href="premium.css?v=14"><link rel="stylesheet" href="launch.css?v=14.4">
-<link rel="stylesheet" href="lyrics.css?v=14.8"><body class="admin"><main><header class="adminHero"><h1>VYBE Studio</h1><div class="adminActions"><a href="index.html">Open VYBE</a><button id="logout" hidden>Sign out</button></div></header>
+<link rel="stylesheet" href="lyrics.css?v=14.8">
+<link rel="stylesheet" href="studio-release.css?v=14.9"><body class="admin"><main><header class="adminHero"><h1>VYBE Studio</h1><div class="adminActions"><a href="index.html">Open VYBE</a><button id="logout" hidden>Sign out</button></div></header>
 <nav id="adminTabs" class="adminTabs" aria-label="Studio sections" hidden>
 <button type="button" data-panel="overview" aria-pressed="true">Overview</button><button type="button" data-panel="studio" aria-pressed="false">Upload music</button><button type="button" data-panel="library" aria-pressed="false">Catalogue</button><button type="button" data-panel="moderation" aria-pressed="false">Moderation</button>
 </nav><p id="status" role="status">Connecting…</p><section id="login" hidden><h2>Studio sign in</h2><p>Sign in with your VYBE administrator account.</p><form id="auth"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form></section><section id="overview" hidden>
@@ -8,7 +9,51 @@
 <p>Install count covers browsers that report a web app installation. Listening counts one play per track, browser and day.</p>
 <h2>Accounts</h2><div class="tableScroll"><table><thead><tr><th>Email</th><th>Username</th><th>Joined</th><th>Verified</th><th>Last sign-in</th></tr></thead><tbody id="accountRows"></tbody></table></div>
 <button id="previousPage">Previous</button><button id="nextPage">Next</button>
-</section><section id="studio" hidden><h2>Bulk music upload</h2><small>Drafts are private. Shared metadata and rights apply to every selected song. Group songs by licence; use separate batches for different agreements. Only upload recordings you have permission to store.</small><form id="upload"><div id="dropSongs"><label>Drop audio files here or select songs<input id="files" type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple></label><label>Or select a folder<input id="folder" type="file" webkitdirectory multiple></label></div><p id="count" class="queueNotice"></p><div id="queue"></div><div class="batchFields"><label>Default artist<input name="artist" required maxlength="200"></label><label>Shared album (optional)<input name="album" maxlength="200"></label><label>Language<input name="language" value="Hindi" required></label><label>Genre<input name="genre"></label><label>Mood<input name="mood"></label><label>Cover image (optional)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Rights holder<input name="holder" required></label><label>Licence reference or ownership evidence<input name="reference" required></label><label>Territory<input name="territory" required placeholder="India, worldwide, etc."></label><label>Licence start<input name="start" type="date"></label><label>Licence expiry<input name="end" type="date"></label></div><label><input type="checkbox" name="stream"> Agreement permits on-demand streaming</label><label><input type="checkbox" name="reels"> Agreement permits use in reels</label><label><input type="checkbox" name="commercial"> Agreement permits commercial use</label><label><input type="checkbox" required> I have permission to upload and store this recording.</label><button id="save" class="primary">Upload batch</button></form></section><section id="library" hidden><h2>Music catalogue</h2><button id="refresh">Refresh catalogue</button><label>Search catalogue<input id="search" type="search"></label><label><input type="checkbox" id="selectall"> Select all visible tracks</label><button id="publish" class="primary">Publish selected rights-cleared tracks</button><button id="unpublish">Unpublish selected tracks</button><button id="verify">Verify selected rights records</button><small>Verify only after reviewing actual ownership or written permissions for every selected recording. Test metadata alone is not evidence.</small><p id="actionStatus" role="status" aria-live="polite"></p><p id="selectionCount"></p><div id="tracks"></div></section><section id="moderation" hidden><h2>Automatic reel checks</h2><p id="moderationCounts" role="status"></p><h2>Profile reports</h2><button id="loadReports">Refresh reports</button><p id="reportStatus" role="status"></p><div id="reports"></div></section><dialog id="lyricsDialog" class="lyricsDialog" aria-labelledby="lyricsEditTitle">
+</section>
+<section id="studio" hidden>
+<h2>Release music</h2>
+<p>Add songs that share the same rights agreement.</p>
+<form id="upload">
+  <div id="dropSongs"><label>Drop audio files here or select songs<input id="files" type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple></label><label>Or select a folder<input id="folder" type="file" webkitdirectory multiple></label></div>
+  <p id="count" class="queueNotice" role="status"></p>
+  <div id="queue"></div>
+  <fieldset class="releaseGroup">
+    <legend>Release details</legend>
+    <div class="batchFields">
+      <label>Default artist<input name="artist" required maxlength="200"></label>
+      <label>Shared album (optional)<input name="album" maxlength="200"></label>
+      <label>Language<input name="language" value="Hindi" required></label>
+      <label>Genre<input name="genre"></label>
+      <label>Mood<input name="mood"></label>
+      <label>Cover image (optional)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    </div>
+  </fieldset>
+  <fieldset class="releaseGroup">
+    <legend>Rights and public credits</legend>
+    <div class="batchFields">
+      <label>Rights holder<input name="holder" required></label>
+      <label>Licence reference or ownership evidence<input name="reference" required></label>
+      <label>Territory<input name="territory" required placeholder="Worldwide"></label>
+      <label>Licence start<input name="start" type="date"></label>
+      <label>Licence expiry<input name="end" type="date"></label>
+      <label>Public licence<input name="licence" list="studioLicences" maxlength="160" placeholder="CC BY 4.0 or Used with permission"></label>
+      <label>Public licence link (optional)<input name="licenceUrl" type="url" maxlength="1200" placeholder="https://"></label>
+    </div>
+    <label><input type="checkbox" name="stream"> Agreement permits on-demand streaming</label>
+    <label><input type="checkbox" name="reels"> Agreement permits use in reels</label>
+    <label><input type="checkbox" name="commercial"> Agreement permits commercial use</label>
+    <label><input type="checkbox" required> I have permission to upload and store these recordings.</label>
+    <label><input type="checkbox" name="reviewed"> I checked the licence evidence and confirm the publishing rights for every song in this batch.</label>
+  </fieldset>
+  <datalist id="studioLicences"><option>CC BY 4.0</option><option>CC0 1.0</option><option>Used with permission</option></datalist>
+  <div class="releaseActions">
+    <button id="save" class="primary" type="submit" value="publish">Upload &amp; publish</button>
+    <button id="saveDraft" type="submit" value="draft">Save as drafts</button>
+  </div>
+  <p id="uploadStatus" role="status"></p>
+</form>
+</section>
+<section id="library" hidden><h2>Music catalogue</h2><button id="refresh">Refresh catalogue</button><label>Search catalogue<input id="search" type="search"></label><label><input type="checkbox" id="selectall"> Select all visible tracks</label><button id="publish" class="primary">Publish selected rights-cleared tracks</button><button id="unpublish">Unpublish selected tracks</button><button id="verify">Verify selected rights records</button><small>Verify only after reviewing actual ownership or written permissions for every selected recording. Test metadata alone is not evidence.</small><p id="actionStatus" role="status" aria-live="polite"></p><p id="selectionCount"></p><div id="tracks"></div></section><section id="moderation" hidden><h2>Automatic reel checks</h2><p id="moderationCounts" role="status"></p><h2>Profile reports</h2><button id="loadReports">Refresh reports</button><p id="reportStatus" role="status"></p><div id="reports"></div></section><dialog id="lyricsDialog" class="lyricsDialog" aria-labelledby="lyricsEditTitle">
 <form id="lyricsForm">
 <h2 id="lyricsEditTitle">Edit lyrics</h2>
 <p id="lyricsEditTrack"></p>
@@ -26,4 +71,17 @@
 </div>
 <p id="lyricsEditStatus" role="status"></p>
 </form>
-</dialog></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.8"></script></html>
+</dialog>
+<dialog id="creditDialog" class="lyricsDialog" aria-labelledby="creditHeading">
+<form id="creditForm">
+  <h2 id="creditHeading">Track credits</h2>
+  <p id="creditTrack"></p>
+  <label>Public credit<input name="credit" required maxlength="400"></label>
+  <label>Public licence<input name="licence" list="studioLicences" required maxlength="160"></label>
+  <label>Original track link<input name="source" type="url" maxlength="1200" placeholder="https://"></label>
+  <label>Licence link<input name="licenceUrl" type="url" maxlength="1200" placeholder="https://"></label>
+  <div class="releaseActions"><button id="saveCredit" class="primary" type="submit">Save credits</button><button id="cancelCredit" type="button">Cancel</button></div>
+  <p id="creditStatus" role="status"></p>
+</form>
+</dialog>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.9"></script></html>
