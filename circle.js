@@ -1,7 +1,7 @@
 // Pilot device keys stay in IndexedDB. Account switching changes the key namespace.
-export function mountCircle({db,member,watch,notice,login}){
+export function mountCircle({db,member,watchStatus,notice,login}){
  const $=id=>document.getElementById(id);
- let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='';
+ let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='',lastStatuses='';
  const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
  const enc=new TextEncoder();
@@ -23,7 +23,7 @@ export function mountCircle({db,member,watch,notice,login}){
   });
  }
  function clearThread(){threadSeq++;lastThread='';peer=null;$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
- function close(){epoch++;open=false;lastContacts='';clearThread();uid='';pair=null;profile=null;
+ function close(){epoch++;open=false;lastContacts='';lastStatuses='';clearThread();uid='';pair=null;profile=null;
   $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
  const action=(label,fn)=>{
   const b=document.createElement('button');b.textContent=label;
@@ -70,12 +70,20 @@ export function mountCircle({db,member,watch,notice,login}){
    }
   }
   if(peer&&!data.links.some(p=>p.id===peer.id&&p.state==='friend'))clearThread();
-  $('stories').replaceChildren();
-  $('emptyStatus').hidden=data.statuses.length>0;
-  for(const s of data.statuses){
-   const buttons=[action('Watch',()=>watch(s.reel))];
-   if(s.mine)buttons.push(action('Remove',async()=>{await call('clear_status');await refresh()}));
-   row($('stories'),s.mine?'Your status':s.alias,...buttons);
+  const statuses=data.statuses||[];
+  const statusRevision=JSON.stringify(statuses);
+  if(statusRevision!==lastStatuses){
+   lastStatuses=statusRevision;
+   $('stories').replaceChildren();
+   $('emptyStatus').hidden=statuses.length>0;
+   for(const s of statuses){
+    const label=s.mine?'Your status':s.alias;
+    const play=action('Watch',()=>watchStatus(s.reel,label));
+    play.setAttribute('aria-label',s.mine?'Watch your status':'Watch status from '+s.alias);
+    const buttons=[play];
+    if(s.mine)buttons.push(action('Remove',async()=>{await call('clear_status');await refresh()}));
+    row($('stories'),label,...buttons);
+   }
   }
  }
  async function secret(p,keys){

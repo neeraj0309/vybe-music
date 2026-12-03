@@ -2,7 +2,7 @@ import {icon,setIcon} from './icons.js?v=14.4';
 import {mountSocial} from './social.js?v=14.4';
 import {mountReelCamera} from './reel-camera.js?v=14.3';
 import {recordMetric} from './metrics.js?v=14';
-import {mountCircle} from './circle.js?v=13';
+import {mountCircle} from './circle.js?v=14.6';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');
@@ -16,7 +16,7 @@ for (const [id, name, label] of [
  ['activityTop', 'activity', 'Activity'],
  ['account', 'account', 'Account'],
  ['profileTop', 'profile', 'Your profile'],
- ['refresh', 'refresh', 'Refresh reels'],
+ ['createFromFeed', 'camera', 'Create a reel'],
  ['previousReel', 'up', 'Previous reel'],
  ['nextReel', 'down', 'Next reel']
 ]) setIcon($(id), name, label);
@@ -26,6 +26,7 @@ const attached=new Map();
 const feed=$('cards');
 const reelPager=document.querySelector('.feedPager');
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function moveReel(direction){
  const index=Math.round(feed.scrollTop/feed.clientHeight)+direction;
  feed.children[index]?.scrollIntoView({block:'start',behavior:reduceMotion.matches?'instant':'smooth'});
@@ -112,6 +113,7 @@ function wire(video){
  });
 }
 function switchTab(next){
+ closeStatusViewer();
  circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';if(socialMode)circle.open();
  stopClips();if(!['music','search','library','discover','mix'].includes(next))stopTunes();
  request++;tab=next;note('');
@@ -143,6 +145,7 @@ $('account').onclick=()=>{
  else frame.addEventListener('load',()=>frame.contentWindow.openAccount?.(),{once:true});
 };
 $('feedSignIn').onclick=()=>$('account').click();
+$('createFromFeed').onclick=()=>switchTab('create');
 function clearCards(){
  for(const v of $('cards').querySelectorAll('video')){
   v.pause();observer.unobserve(v);preloadObserver.unobserve(v);attached.delete(v);
@@ -158,6 +161,48 @@ function reelButton(name,label,action){
  button.onclick=action;
  return button;
 }
+function reelOwner(path){
+ const owner=path?.split('/')[0];
+ return uuid.test(owner||'')?owner:null;
+}
+async function hydrateReelAuthors(rows,seq){
+ const owners=[...new Set(rows.map(row=>reelOwner(row.video)).filter(Boolean))];
+ if(!owners.length)return;
+ const result=await db.from('vybe_social_profiles').select('user_id,handle,display_name,avatar_path').in('user_id',owners);
+ if(result.error||seq!==request)return;
+ const profiles=new Map((result.data||[]).map(person=>[person.user_id,person]));
+ const photoPaths=[...new Set([...profiles.values()].map(person=>person.avatar_path).filter(Boolean))];
+ const photos=photoPaths.length?await db.storage.from('vybe-profile').createSignedUrls(photoPaths,120):{data:[]};
+ if(seq!==request)return;
+ const avatars=new Map((photos.data||[]).map(photo=>[photo.path,photo.signedUrl]));
+ for(const row of rows){
+  const person=profiles.get(reelOwner(row.video));
+  const identity=document.getElementById('clip-'+row.id)?.querySelector('.reelCreator');
+  if(!person||!identity)continue;
+  const creator=document.createElement('button');
+  creator.className='reelCreatorLink';
+  creator.type='button';
+  creator.setAttribute('aria-label','View profile of '+(person.display_name||person.handle));
+  creator.onclick=()=>social.profile(person.user_id);
+  creator.append(reelAvatar(person.display_name||person.handle,avatars.get(person.avatar_path)));
+  const label=document.createElement('span');
+  label.textContent=person.handle?'@'+person.handle:person.display_name;
+  creator.append(label);
+  identity.replaceChildren(creator);
+ }
+}
+function reelAvatar(name,url){
+ const avatar=document.createElement('span');
+ avatar.className='reelCreatorAvatar';
+ if(url){
+  const image=document.createElement('img');
+  image.src=url;image.alt='';image.loading='lazy';
+  avatar.append(image);
+ }else if(name){
+  avatar.textContent=Array.from(name.trim())[0]?.toUpperCase()||'';
+ }else avatar.append(icon('wave'));
+ return avatar;
+}
 function card(item){
  const el=document.createElement('article');el.id='clip-'+item.id;
  const canLike=!item.starter&&!item.linked;
@@ -169,9 +214,11 @@ function card(item){
  video.dataset.source=item.videoUrl;
  if(item.poster)video.poster=item.poster;
  video.onloadedmetadata=()=>video.classList.toggle('vertical',video.videoHeight>video.videoWidth);
- const errorMessage=document.createElement('p');
+ const errorMessage=document.createElement('div');
  errorMessage.className='clipError';errorMessage.hidden=true;
- errorMessage.textContent='Video unavailable.';
+ const unavailable=document.createElement('p');unavailable.textContent='Video unavailable';
+ const retry=document.createElement('button');retry.type='button';retry.textContent='Try again';retry.onclick=loadFeed;
+ errorMessage.append(unavailable,retry);
  let retries=0, refreshing=false;
  video.onerror=async()=>{
   if(!video.isConnected||refreshing)return;
@@ -199,14 +246,32 @@ function card(item){
  if(item.soundUrl)bindSound(video,item.soundUrl);
  observer.observe(video);
  preloadObserver.observe(video);
- const caption=document.createElement('p');caption.textContent=item.caption;
- const mood=document.createElement('small');mood.textContent=item.mood;
  const meta=document.createElement('div');meta.className='caption';
- if(item.starter){
-  const studio=document.createElement('div');studio.className='studioCredit';
-  studio.append(icon('music'),'VYBE Studio');meta.append(studio);
+ const creator=document.createElement('div');creator.className='reelCreator';
+ const name=document.createElement('span');
+ name.textContent=item.starter?'VYBE Studio':item.mine?'Your reel':'VYBE member';
+ creator.append(item.starter?reelAvatar():reelAvatar('V'),name);
+ const caption=document.createElement('p');
+ const text=item.caption||'';
+ caption.id='reel-caption-'+item.id;
+ caption.textContent=text;
+ meta.append(creator,caption);
+ if(Array.from(text).length>80){
+  const short=Array.from(text).slice(0,77).join('').trimEnd()+'…';
+  caption.textContent=short;
+  const more=document.createElement('button');
+  more.type='button';more.className='reelCaptionToggle';
+  more.textContent='More';
+  more.setAttribute('aria-expanded','false');
+  more.setAttribute('aria-controls',caption.id);
+  more.onclick=()=>{
+   const expanded=more.getAttribute('aria-expanded')==='true';
+   more.setAttribute('aria-expanded',String(!expanded));
+   more.textContent=expanded?'More':'Less';
+   caption.textContent=expanded?short:text;
+  };
+  meta.append(more);
  }
- meta.append(caption,mood);
  const actions=document.createElement('div');actions.className='rail';
  const heart=reelButton('heart','Like reel',()=>saveLike(!item.liked));
  const burst=document.createElement('div');
@@ -277,7 +342,7 @@ function card(item){
  const audioSource=soundtrack||video;
  const volume=reelButton('mute','Unmute reel',()=>{
   audioSource.muted=!audioSource.muted;
-  setIcon(volume,audioSource.muted?'mute':'sound',audioSource.muted?'Unmute reel':'Mute reel');
+  updateVolume();
   if(!audioSource.muted){
    if(video.paused)playback.click();
    else if(soundtrack&&soundtrack.paused){
@@ -285,6 +350,16 @@ function card(item){
    }
   }
  });
+ function updateVolume(){
+  setIcon(volume,audioSource.muted?'mute':'sound',audioSource.muted?'Unmute reel':'Mute reel');
+  const label=document.createElement('span');
+  label.textContent=item.starter?item.caption+' · VYBE Studio':item.soundUrl?'Added soundtrack':'Original audio';
+  volume.append(label);
+  volume.setAttribute('aria-pressed',String(!audioSource.muted));
+ }
+ volume.className='reelAudio';
+ updateVolume();
+ meta.append(volume);
  const commentButton=reelButton('comment','Comments',()=>{
   const resume=!video.paused;
   video.pause();
@@ -304,28 +379,44 @@ function card(item){
  }
  drawCount(commentButton,'comment','Comments',item.comments);
  const share=reelButton('repost','Repost to your profile',async()=>{
+  if(item.guest){note('Join VYBE or sign in to repost to your profile.');return}
   if(share.disabled)return;
   share.disabled=true;
   const save=!item.shared;
   try{
-   const {error}=await db.rpc('vybe_repost_v14',{p_target:item.id,p_save:save});
+   const {data,error}=await db.rpc('vybe_repost_v14',{p_target:item.id,p_save:save});
    if(error)throw error;
-   item.shared=save;item.shares=Math.max(0,(Number(item.shares)||0)+(save?1:-1));drawShare();
-   note(save?'Reposted to your VYBE profile.':'Repost removed.');
-  }catch(error){note(error.message)}finally{share.disabled=false}
+   if(typeof data!=='boolean'||data!==save)throw Error('The server did not confirm the repost.');
+   if(data!==Boolean(item.shared))item.shares=Math.max(0,(Number(item.shares)||0)+(data?1:-1));
+   item.shared=data;drawShare();
+   if(share.isConnected)note(data?'Reposted to your VYBE profile.':'Repost removed from your profile.');
+   await refreshRepost();
+  }catch(error){
+   if(share.isConnected)note('Could not confirm your repost. '+(error.message||'Try again.'));
+   await refreshRepost();
+  }finally{share.disabled=false}
+
  });
+ share.className='repostAction';
+ async function refreshRepost(){
+  try{
+   const {data,error}=await db.rpc('vybe_engagement_v14',{p_targets:[item.id]});
+   const confirmed=!error&&data?.find(row=>row.target===item.id);
+   if(confirmed){item.shared=confirmed.shared;item.shares=confirmed.shares;drawShare()}
+  }catch{}
+ }
  function drawShare(){
-  drawCount(share,'repost',item.shared?'Remove repost':'Repost to your profile',item.shares);
-  share.setAttribute('aria-pressed',String(Boolean(item.shared)));
+  const label=item.guest?'Sign in to repost':item.shared?'Remove repost':'Repost to your profile';
+  drawCount(share,'repost',label,item.guest?0:item.shares);
+  share.setAttribute('aria-pressed',String(!item.guest&&Boolean(item.shared)));
  }
  drawShare();
  if(canLike)actions.append(heart);
  if(!item.starter)actions.append(commentButton);
- if(!item.guest)actions.append(share);
+ actions.append(share);
  if(!item.starter)actions.append(reelButton('add-status','Add reel to status',async()=>{
   try{await circle.status(item.id)}catch(e){note(e.message+' Open Chats to join first.')}
  }));
- actions.append(volume);
  if(item.starter)actions.append(reelButton('music','Use sound',()=>{
   switchTab('create');$('composer').querySelector('details').open=true;
   $('studioSound').value=item.id;selectSound();
@@ -389,7 +480,7 @@ async function loadFeed(){
  $('latest').setAttribute('aria-pressed',String(!hot));
  $('trending').setAttribute('aria-pressed',String(hot));
  const target=!hot?selectedReel:null;
- $('summary').textContent='Loading reels…';$('feedSignIn').hidden=true;
+ $('summary').textContent='Loading reels…';$('feedSignIn').hidden=true;$('refresh').hidden=true;
  try{
  await requireMember();
  const {data,error}=await db.rpc('vybe_feed',{hot});
@@ -397,7 +488,6 @@ async function loadFeed(){
  if(error)throw Error('Reels couldn’t load. Refresh to try again.');
  if(!data.length&&hot){$('summary').textContent='No trending reels yet.';return}
  const rows=data.slice();
- const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  if(target&&uuid.test(target)&&!rows.some(row=>row.id===target)){
   const {data:row}=await db.from('vybe_clips').select('id,caption,mood,video,sound').eq('id',target).eq('approved',true).maybeSingle();
   if(seq!==request)return;
@@ -429,11 +519,13 @@ async function loadFeed(){
  if(!hot)appendStudioReels(false,engagement);
  if(feed.children.length){
   showFeed(target);
+  void hydrateReelAuthors(rows,seq).catch(()=>{});
   if(target&&!document.getElementById('clip-'+target))note('This reel is unavailable.');
  }else $('summary').textContent='No reels available yet.';
  }catch(e){
   if(seq!==request)return;
   $('summary').textContent=e.message;
+  $('refresh').hidden=e.code==='sign-in-required';
   if(e.code==='sign-in-required'){
    $('feedSignIn').hidden=false;
    if(!hot){
@@ -595,15 +687,83 @@ $('profileTop').onclick=async()=>{
  if(data.session)social.profile();else $('account').click();
 };
 $("peopleTop").onclick=()=>social.discover();$("activityTop").onclick=()=>social.activity();
-const circle=mountCircle({db,member:requireMember,watch:showReel,notice:note,login:()=>$('account').click()});
-let circleSession='';
+const statusViewer=$('statusViewer'),statusVideo=$('statusVideo'),statusMessage=$('statusViewerMessage');
+let statusRequest=0,statusStart=0,statusEnd=0;
+setIcon($('closeStatusViewer'),'close','Close status');
+wire(statusVideo);
+function resetStatusVideo(){
+ statusRequest++;
+ statusStart=statusEnd=0;
+ statusVideo.pause();
+ bindSound(statusVideo,null);
+ statusVideo.removeAttribute('src');
+ statusVideo.load();
+ statusVideo.hidden=true;
+ statusVideo.removeAttribute('data-style');
+ statusMessage.textContent='';
+}
+function closeStatusViewer(){
+ resetStatusVideo();
+ if(statusViewer.open)statusViewer.close();
+}
+$('closeStatusViewer').onclick=closeStatusViewer;
+statusViewer.addEventListener('cancel',event=>{event.preventDefault();closeStatusViewer()});
+statusVideo.addEventListener('loadedmetadata',()=>{if(statusStart)statusVideo.currentTime=statusStart});
+statusVideo.addEventListener('timeupdate',()=>{
+ if(statusEnd>statusStart&&statusVideo.currentTime>=statusEnd)statusVideo.currentTime=statusStart;
+});
+statusVideo.addEventListener('ended',()=>{
+ if(!statusViewer.open||tab!=='status')return;
+ statusVideo.currentTime=statusStart;
+ statusVideo.play().catch(()=>{});
+});
+statusVideo.addEventListener('error',()=>{
+ if(statusViewer.open&&statusVideo.hasAttribute('src'))statusMessage.textContent='This status video couldn’t play. Close it and try again.';
+});
+async function watchStatus(reel,label){
+ if(tab!=='status'||!uuid.test(String(reel)))return;
+ resetStatusVideo();
+ const current=statusRequest;
+ $('statusViewerTitle').textContent=label;
+ statusMessage.textContent='Loading status…';
+ if(!statusViewer.open)statusViewer.showModal();
+ try{
+  await requireMember();
+  const {data,error}=await db.rpc('vybe_reel_media_v14',{p_clips:[reel]});
+  if(error)throw error;
+  const item=data?.find(row=>row.id===reel);
+  if(!item?.video)throw Error('This status is unavailable.');
+  const storage=item.snapshot?reelCopies:bucket;
+  const signed=await storage.createSignedUrls([item.video,item.sound].filter(Boolean),120);
+  if(signed.error)throw signed.error;
+  const urls=new Map((signed.data||[]).map(entry=>[entry.path,entry.signedUrl]));
+  if(!urls.get(item.video))throw Error('This status is unavailable.');
+  if(current!==statusRequest||tab!=='status'||!statusViewer.open)return;
+  stopClips();
+  statusStart=Number(item.trim_start)||0;
+  statusEnd=Number(item.trim_end)||0;
+  statusVideo.dataset.style=item.reel_style||'natural';
+  statusVideo.src=urls.get(item.video);
+  if(urls.get(item.sound))bindSound(statusVideo,urls.get(item.sound));
+  statusVideo.hidden=false;
+  statusMessage.textContent='';
+  statusVideo.play().catch(()=>{if(current===statusRequest)statusMessage.textContent='Tap Play to start.'});
+ }catch(error){
+  if(current===statusRequest&&statusViewer.open)statusMessage.textContent=error.message||'This status is unavailable.';
+ }
+}
+const circle=mountCircle({db,member:requireMember,watchStatus,notice:note,login:()=>$('account').click()});
+let circleSession;
 db.auth.onAuthStateChange((event,session)=>{
  const next=session?.user?.id||'';
- if(next!==circleSession){circleSession=next;circle.close();if(next&&['circle','status'].includes(tab))setTimeout(()=>circle.open(),0)}
- if(event==='SIGNED_OUT'){circle.close();if(['circle','status'].includes(tab))note('Sign in to open Circle.')}
- if(event==='SIGNED_OUT'||event==='SIGNED_IN'){
-  clearCards();request++;
-  if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
- }
+ if(next===circleSession)return;
+ circleSession=next;
+ closeStatusViewer();
+ circle.close();
+ clearCards();
+ request++;
+ if(next&&['circle','status'].includes(tab))setTimeout(()=>circle.open(),0);
+ if(event==='SIGNED_OUT'&&['circle','status'].includes(tab))note('Sign in to open Circle.');
+ if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
 });
 switchTab('music');

@@ -259,3 +259,166 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .music .miniart { height: 44px; }
 .music :is(.iconbtn,#fullHeart)[aria-pressed="true"] .icon { fill: var(--pink); }
 .cameraHead button { width: 44px; padding: 0; }
+
+/* Full-screen reel viewer */
+#watch {
+  background: #101819;
+  box-shadow: 0 20px 72px #020808ab;
+}
+#watch .feedHeader {
+  padding-bottom: 25px;
+  background: linear-gradient(#070e10d9,#070e1000);
+}
+.feedHeader h1 { font-weight: 820; letter-spacing: -.045em; }
+.feedHeader .iconButton {
+  border: 0;
+  background: #111c20a6;
+  border-radius: 50%;
+}
+.feedModes {
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.feedModes button {
+  position: relative;
+  min-height: 44px;
+  border-radius: 0;
+  padding-inline: 4px;
+  color: #e0ebe8;
+  font-size: 13px;
+  text-shadow: 0 1px 4px #061014;
+}
+.feedModes button[aria-pressed="true"] {
+  background: transparent;
+  color: #fff;
+}
+.feedModes button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  left: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+#feedState > div { max-width: 260px; }
+#feedState button { margin-top: 14px; }
+#watch.loaded #feedSignIn {
+  min-height: 35px;
+  padding: 3px 11px;
+  border: 1px solid #96b3af80;
+  border-radius: 999px;
+  background: #10191cd9;
+  color: #effff9;
+  font-size: 12px;
+}
+#cards, #cards article { background: #0f1718; }
+#cards article::after {
+  inset: 33% 0 0;
+  background: linear-gradient(transparent 14%, #07111280 70%, #071112ef);
+}
+#cards .caption {
+  bottom: 26px;
+  right: 66px;
+  max-width: 420px;
+}
+#cards .caption button { pointer-events: auto; }
+#cards .caption p {
+  margin: 6px 0;
+  font-size: clamp(14px, 3.8vw, 17px);
+  font-weight: 575;
+  line-height: 1.32;
+}
+.reelCreator, .reelCreatorLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 760;
+  text-shadow: 0 2px 5px #001417;
+}
+.reelCreatorLink {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+.reelCreatorLink > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reelCreatorAvatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid #bddad3a6;
+  border-radius: 11px;
+  background: #183638;
+  color: #b5f7dd;
+  text-shadow: none;
+}
+.reelCreatorAvatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.reelCreatorAvatar .icon { width: 17px; height: 17px; }
+.reelCaptionToggle {
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #c7e1db;
+  font-size: 13px;
+}
+.reelAudio {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid #ebfff22b;
+  border-radius: 999px;
+  background: #111e21d4;
+  color: #eaf7f0;
+  font-size: 12px;
+}
+.reelAudio .icon { height: 17px; width: 17px; color: var(--accent); }
+.reelAudio span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cards .rail { right: 10px; bottom: 22px; gap: 4px; }
+#cards .rail button { min-height: 48px; background: transparent; }
+#cards .rail button:hover { background: #26464980; }
+#cards .rail .icon { width: 24px; height: 24px; }
+#cards .rail .count { font-weight: 740; }
+#cards .clipError { display: grid; justify-items: start; z-index: 2; }
+#cards .clipError p { color: white; margin: 0 0 5px; }
+#cards .clipError button { background: #15272a; border-color: #57716c; }
+.app.reelMode > nav button[aria-current="page"] {
+  background: #273c3b;
+  color: var(--accent);
+}
+@media (max-width: 540px) {
+  #watch .feedHeader { padding-inline: 14px; }
+  #watch.loaded #feedSignIn { top: calc(58px + env(safe-area-inset-top)); left: 14px; }
+}
+@media (max-height: 495px) {
+  #cards .caption { right: 105px; }
+}
+
+#cards .rail .repostAction[aria-pressed="true"] { color: var(--accent); }
+#statusViewer { background: #172426; color: var(--ink); }
+#statusViewerMessage:empty { display: none; }
+#statusVideo {
+  display: block; width: 100%; max-height: 61dvh; background: #101517;
+  border-radius: 14px; object-fit: contain;
+}
+#statusVideo[data-style="vivid"] { filter: saturate(1.55) contrast(1.14); }
+#statusVideo[data-style="warm"] { filter: saturate(1.20) sepia(.14) contrast(1.04); }
+#statusVideo[data-style="cool"] { filter: sepia(.22) hue-rotate(159deg) saturate(1.14); }
+#statusVideo[data-style="soft"] { filter: contrast(.84) brightness(1.14) saturate(.82); }
+#statusVideo[data-style="mono"] { filter: grayscale(1) contrast(1.13); }

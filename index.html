@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.4">
+<link rel="stylesheet" href="launch.css?v=14.6">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -28,11 +28,12 @@
   <button id="latest" type="button" aria-pressed="true">Latest</button>
   <button id="trending" type="button" aria-pressed="false">Trending</button>
  </div>
- <button class="iconButton" id="refresh" aria-label="Refresh reels" title="Refresh reels"></button>
+ <button class="iconButton" id="createFromFeed" aria-label="Create a reel" title="Create a reel"></button>
 </div>
-<div id="feedState"><p id="summary" role="status"></p></div>
+<div id="feedState"><div><p id="summary" role="status"></p>
+<button id="refresh" type="button" hidden>Refresh reels</button></div></div>
 <div id="cards" tabindex="0" role="region" aria-label="Reel feed"></div>
-<button id="feedSignIn" type="button" hidden>Sign in for community reels</button>
+<button id="feedSignIn" type="button" aria-label="Sign in for community reels" hidden>Join VYBE</button>
 <div class="feedPager" role="group" aria-label="Move between reels" hidden>
  <button id="previousReel" class="iconButton" aria-label="Previous reel"></button>
  <button id="nextReel" class="iconButton" aria-label="Next reel"></button>
@@ -104,7 +105,13 @@
 <div class="row"><button id="signCircle">Account</button><button id="socialProfile">Your profile</button></div>
 
 <div class="box" id="join" hidden><label for="alias">Pick a nickname</label><input id="alias" maxlength="24" placeholder="lowercase letters, numbers or underscores"><button id="joinBtn" class="primary">Join Circle on this device</button><p>Keep this browser’s data. Your message key is saved here.</p></div>
-<div id="socialPanel" hidden><div class="box" id="statusPanel"><div id="stories"></div><p id="emptyStatus" hidden>Use the status icon on a reel to share it with connections for 24 hours.</p></div>
+<div id="socialPanel" hidden><div class="box" id="statusPanel"><div id="stories"></div><p id="emptyStatus" hidden>Use the status icon on a reel to share it with connections for 24 hours.</p>
+<dialog id="statusViewer" class="socialDialog" aria-labelledby="statusViewerTitle">
+ <div class="dialogHead"><h2 id="statusViewerTitle">Status</h2><button id="closeStatusViewer" class="iconButton" type="button" aria-label="Close status"></button></div>
+ <p id="statusViewerMessage" role="status"></p>
+ <video id="statusVideo" controls playsinline hidden aria-label="Status video"></video>
+</dialog>
+</div>
 <div class="box" id="friendsPanel"><h2>Connections</h2><div id="contacts"></div>
 <details class="inviteOptions"><summary>Add a connection</summary>
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><div class="row"><button id="inviteBtn">Send request</button><button id="showCode">My code</button><button id="rotateCode">Replace code</button></div><input id="code" readonly hidden aria-label="My invite code">
@@ -112,7 +119,7 @@
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.4"></script>
+<script type="module" src="app.js?v=14.6"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>
