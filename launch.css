@@ -88,51 +88,137 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .app.reelMode > header, .app.reelMode > nav { background: #121718; border-color: #33444a; }
 .socialDialog.reelComments { background: #211c24; border-color: #574456; }
 .reelCommentForm button { background: var(--pink); color: #29151f; }
-/* Reel composer */
-#create { max-width: 720px; }
-#create h1 { margin-bottom: 12px; }
-#composer { padding: clamp(12px, 4vw, 21px); background: #192426; border-color: #3b5358; }
-#composer > h2 { margin-bottom: 10px; }
-.reelSources { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
-#composer .reelFileButton {
-  position: relative; display: grid; place-items: center; margin: 0; min-height: 44px;
-  border: 1px solid var(--line); border-radius: 12px; padding: 6px 11px; background: var(--panel);
+/* Camera and clip editor */
+#create { width: min(100%, 620px); max-width: 100%; margin: 0 auto; }
+.app.createMode > main { padding-top: 0; }
+.app.createMode > header { display: none; }
+#composer { color: var(--ink); }
+#composer .row { margin: 8px 0; }
+#composer h1 { margin: 0; font-size: clamp(19px, 4.6vw, 27px); letter-spacing: -.04em; }
+#composer button:not(:disabled):active { opacity: .78; }
+.reelCamera {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: 100%;
+  height: min(77dvh, 730px);
+  min-height: 330px;
+  margin: 0 auto;
+  border-radius: 0 0 24px 24px;
+  background: radial-gradient(ellipse at 75% 28%, #294746, #152a2b 42%, #101718 75%);
+}
+#cameraView {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#cameraView.frontFacing { transform: scaleX(-1); }
+.cameraHead, .captureControl {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 14px 14px 19px;
+  background: linear-gradient(#060d10c9, transparent);
+}
+.cameraHead { padding-top: max(14px, env(safe-area-inset-top)); }
+.cameraHead h1 { white-space: nowrap; }
+.cameraHead button, .cameraHead time {
+  justify-self: end;
+  background: #102023cb;
+  color: var(--ink);
+  border: 1px solid #e6fff136;
+  border-radius: 999px;
+}
+.cameraHead time { padding: 6px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cameraHead button { width: 44px; padding: 8px; }
+.captureControl { inset: auto 0 0; background: linear-gradient(transparent,#061114db); }
+#composer .reelFileButton, #composer .micChoice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  width: max-content;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid #e5fff147;
+  border-radius: 999px;
+  background: #142629dd;
+  color: var(--ink);
   cursor: pointer;
 }
+#composer .micChoice { justify-self: end; font-size: 13px; }
 #composer .reelFileButton input {
   position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
 }
 .reelFileButton:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-#composer .micChoice { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
-#cameraStatus:empty { display: none; }
-#cameraStatus, .reelLimit { margin: 6px 0 0; font-size: 13px; }
-.reelCamera, #editPreview {
-  position: relative; isolation: isolate; overflow: hidden; width: min(100%, 300px);
-  margin: 10px auto; aspect-ratio: 9/16; border-radius: 17px; background: #101718; border: 1px solid #43545c;
+.reelFileButton:has(input:disabled) { opacity: .5; }
+#recordReel {
+  min-width: 74px;
+  min-height: 74px;
+  padding: 0;
+  border: 4px solid #f3fffa;
+  border-radius: 50%;
+  background: #ff879f;
+  color: #2b1118;
 }
-.reelCamera { width: min(100%, 300px, max(140px, calc((100dvh - 275px) * 9 / 16))); }
-#composer :is(#cameraView,#preview) {
-  height: 100%; width: 100%; max-height: none; object-fit: cover; border-radius: 0; margin: 0;
+#recordReel:disabled { opacity: .5; }
+.isRecording #recordReel, .isRecording .cameraHead time { background: #9d2346; color: #fff; }
+.cameraFallback { position: absolute; inset: 40% 0 auto; display: flex; flex-wrap: wrap; justify-content:center; gap: 8px; padding-inline: 12px; }
+#composer #openCamera { border-radius: 999px; background: var(--accent); color: #132821; }
+#cameraStatus, #clipSubmission { margin: 10px 12px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+#cameraStatus:empty, #clipSubmission:empty { display: none; }
+.reelEditor { display: grid; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 12px 4px; }
+.editorHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reelEditor .editorHead { position: sticky; top: 0; z-index: 2; padding-block: 4px; background: var(--bg); }
+.editorHead button { min-width: 58px; border-radius: 999px; font-size: 13px; }
+#editPreview { display: grid; place-items: center; margin: 0; height: clamp(160px, 39dvh, 410px); container-type: size; background: #101718; }
+.reelFrame { overflow: hidden; background: #101718; }
+.editedFrame {
+  width: min(100cqw, calc(100cqh * var(--frame-ratio)));
+  aspect-ratio: var(--frame-ratio);
+  border-radius: 12px;
 }
-#cameraView.frontFacing { transform: scaleX(-1); }
-.cameraHead, .captureControl { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 6px; padding: 10px; }
-.cameraHead { top: 0; justify-content: space-between; background: linear-gradient(#100a18b0, transparent); }
-.cameraHead button, .cameraHead time { background: #151021db; color: #fff; border: 1px solid #ffffff40; border-radius: 999px; }
-.cameraHead button { padding-inline: 10px; }
-.cameraHead time { padding: 5px 10px; font-variant-numeric: tabular-nums; font-size: 14px; }
-.isRecording .cameraHead time { color: #ffe9f1; background: #952046; }
-.captureControl { bottom: 0; justify-content: center; background: linear-gradient(transparent,#100a18b0); }
-#recordReel { min-width: 66px; min-height: 66px; border-radius: 50%; padding: 0; background: #ff879f; color: #321029; border: 4px solid #fff; font-size: 13px; }
-.isRecording #recordReel { background: #ce3562; color: white; }
-#composer:has(.reelCamera:not([hidden])) .reelEditor { display: none; }
-.reelEditor { margin: 13px 0; display: grid; gap: 10px; }
-#editPreview { margin: 0 auto; }
-#editPreview[data-style="natural"] #preview { object-fit: contain; }
-#editPreview figcaption { position:absolute;inset:auto 0 36px;padding:6px 10px;color:white;font-weight:750;background:linear-gradient(transparent,#000b);pointer-events:none;overflow-wrap:anywhere }
-#editPreview figcaption:empty { display: none; }
-.reelEditControls { border: 1px solid #495d62; border-radius: 16px; background: #202e30; padding: clamp(10px,3vw,16px); }
-.reelEditControls h3 { margin: 0 0 8px; }
-.reelFilters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+#composer .editedFrame video, #cards .editedFrame video, #statusViewer .editedFrame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: var(--frame-x) var(--frame-y);
+  transform: scale(var(--frame-zoom));
+  transform-origin: var(--frame-x) var(--frame-y);
+}
+#cards .reelMediaStage {
+  position: absolute; inset: 0; display: grid;
+  place-items: center; container-type: size;
+}
+#cards .editedFrame { border-radius: 0; }
+#statusFrame.editedFrame {
+  width: min(100%, calc(57dvh * var(--frame-ratio)));
+  margin-inline: auto;
+}
+#statusPlay { display: block; margin: 8px auto 0; }
+.editorPlayback, .editorTools { display: flex; align-items: center; gap: 8px; }
+.editorPlayback button { flex: 0 0 104px; font-size: 13px; }
+.editorPlayback output { min-width: 42px; text-align: right; font-size: 12px; }
+.editorTools button { min-width: 0; flex: 1; padding: 5px; border-radius: 999px; }
+.editorTools button[aria-pressed="true"], .reelFilters button[aria-pressed="true"] {
+  background: var(--aqua); border-color: var(--aqua); color: #14292a;
+}
+.editPanel { min-width: 0; padding: 12px; border: 1px solid #384d51; border-radius: 16px; background: #192628; }
+.editPanel label { font-size: 13px; overflow-wrap: anywhere; }
+.editPanel output { margin-left: 4px; color: var(--aqua); font-variant-numeric: tabular-nums; }
+#composer input[type="range"] { width: 100%; min-width: 0; min-height: 30px; margin: 0; padding: 0; accent-color: var(--aqua); }
+.trimRow, .reelFilters { display: grid; gap: 8px; }
+.trimRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.trimRow label { display: inline; }
+.reelFilters { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .reelFilters button { min-width: 0; display: grid; gap: 4px; padding: 5px; font-size: 12px; }
 .reelFilters button::before { content: ""; min-height: 22px; border-radius: 7px; background: linear-gradient(120deg,#7c8a9b,#bb8f81); }
 .reelFilters [data-style="vivid"]::before { background: linear-gradient(120deg,#e53986,#9466ed,#a8e641); }
@@ -140,19 +226,23 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .reelFilters [data-style="cool"]::before { background: linear-gradient(120deg,#3375c8,#9de3e9); }
 .reelFilters [data-style="soft"]::before { background: linear-gradient(120deg,#eebdc9,#b6a0de); }
 .reelFilters [data-style="mono"]::before { background: linear-gradient(120deg,#303035,#d8d8df); }
-.reelFilters button[aria-pressed="true"] { color: #152b2c; background: var(--aqua); border-color: var(--aqua); }
-:is(#editPreview,#cards article)[data-style="vivid"] video { filter:saturate(1.55) contrast(1.14); }
-:is(#editPreview,#cards article)[data-style="warm"] video { filter:saturate(1.20) sepia(.14) contrast(1.04); }
-:is(#editPreview,#cards article)[data-style="cool"] video { filter:sepia(.22) hue-rotate(159deg) saturate(1.14); }
-:is(#editPreview,#cards article)[data-style="soft"] video { filter:contrast(.84) brightness(1.14) saturate(.82); }
-:is(#editPreview,#cards article)[data-style="mono"] video { filter:grayscale(1) contrast(1.13); }
+#cards article[data-style="vivid"] video { filter:saturate(1.55) contrast(1.14); }
+#cards article[data-style="warm"] video { filter:saturate(1.20) sepia(.14) contrast(1.04); }
+#cards article[data-style="cool"] video { filter:sepia(.22) hue-rotate(159deg) saturate(1.14); }
+#cards article[data-style="soft"] video { filter:contrast(.84) brightness(1.14) saturate(.82); }
+#cards article[data-style="mono"] video { filter:grayscale(1) contrast(1.13); }
 #cards article:is([data-style="vivid"],[data-style="warm"],[data-style="cool"],[data-style="soft"],[data-style="mono"]) video { object-fit:cover; }
-.trimHeading { display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:14px; }
-.trimHeading h3 { margin:0; }
-#trimLength { font-size:13px; color:var(--cyan); }
-.trimRow { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
-#composer .trimRow label { margin: 4px 0; font-size: 13px; }
-#composer .trimRow input[type="range"] { width: 100%; padding: 0; accent-color: var(--aqua); min-height: 26px; }
+.excerptLabel { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mixTrack { position: relative; height: 12px; margin-block: 14px 8px; border-radius: 999px; overflow: hidden; background: #335053; }
+#excerptSelection { position: absolute; inset-block: 0; border-radius: 999px; background: var(--accent); }
+#reelReview { display: grid; gap: 14px; padding: max(12px, env(safe-area-inset-top)) 12px 4px; }
+#reviewSummary { margin: 0 0 12px; color: var(--aqua); font-size: 13px; }
+#composer .reelConsent { display: flex; align-items: flex-start; gap: 8px; margin-block: 12px; }
+#composer .reelConsent input { margin-top: 3px; }
+@media (max-width: 540px) {
+  .app.createMode > main { padding: 0; }
+  .reelCamera { height: calc(100dvh - 90px - env(safe-area-inset-bottom)); }
+}
 #playTrim { margin-top: 6px; }
 @media (min-width:600px) {
   .reelEditor { grid-template-columns: minmax(0,260px) minmax(0,1fr); align-items: start; }

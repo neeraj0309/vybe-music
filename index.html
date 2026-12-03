@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.6">
+<link rel="stylesheet" href="launch.css?v=14.7">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -40,65 +40,101 @@
 </div>
 </section>
 <section id="create" hidden>
-<h1>Create</h1><div class="createChoices"><button id="createStatus">Post a status</button><button id="createPlaylist">New playlist</button></div>
-<form id="composer" class="box">
-<h2>New reel</h2>
-<div class="reelSources">
- <button class="primary" id="openCamera" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#camera"></use></svg>Open camera</button>
- <label class="reelFileButton">Choose video<input id="pick" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
- <label class="reelFileButton">Phone camera<input id="camera" type="file" accept="video/*" capture="environment"></label>
-</div>
-<div id="reelCamera" class="reelCamera" hidden>
- <video id="cameraView" aria-label="Camera preview" muted playsinline autoplay></video>
- <div class="cameraHead">
-  <button id="closeCamera" type="button" aria-label="Close camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#close"></use></svg></button>
-  <time id="recordClock">0:00</time>
-  <button id="flipCamera" type="button" aria-label="Flip camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#flip"></use></svg></button>
- </div>
- <div class="captureControl">
-  <button id="recordReel" type="button" aria-label="Start recording">Record</button>
- </div>
-</div>
-<label class="micChoice"><input id="useMic" type="checkbox" checked> Microphone</label>
-<p id="cameraStatus" role="status"></p>
-<p class="reelLimit">Under 60 sec · 25 MB max</p>
-<div id="reelEditor" class="reelEditor" hidden>
- <figure id="editPreview" data-style="natural"><video id="preview" controls playsinline></video><figcaption id="previewCaption"></figcaption></figure>
- <div class="reelEditControls">
-  <h3>Filters</h3>
-  <div id="reelStyles" class="reelFilters" role="group" aria-label="Reel filter">
-   <button type="button" data-style="natural" aria-pressed="true">Original</button>
-   <button type="button" data-style="vivid" aria-pressed="false">Vivid</button>
-   <button type="button" data-style="warm" aria-pressed="false">Warm</button>
-   <button type="button" data-style="cool" aria-pressed="false">Cool</button>
-   <button type="button" data-style="soft" aria-pressed="false">Soft</button>
-   <button type="button" data-style="mono" aria-pressed="false">Mono</button>
+<form id="composer">
+ <div id="capturePane">
+  <div id="reelCamera" class="reelCamera">
+   <video id="cameraView" aria-label="Camera preview" muted playsinline autoplay></video>
+   <div class="cameraHead">
+    <h1>New reel</h1>
+    <time id="recordClock" aria-label="Recording time">0:00</time>
+    <button id="flipCamera" type="button" aria-label="Flip camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#flip"></use></svg></button>
+   </div>
+   <div class="cameraFallback" id="cameraFallback">
+    <button id="openCamera" type="button">Open camera</button>
+    <label class="reelFileButton">Phone camera<input id="camera" aria-label="Phone camera" type="file" accept="video/*" capture="environment"></label>
+   </div>
+   <div class="captureControl">
+    <label class="reelFileButton galleryAction">Gallery<input id="pick" aria-label="Upload from gallery" type="file" accept="video/*"></label>
+    <button id="recordReel" type="button" aria-label="Start recording" disabled>Record</button>
+    <label class="micChoice"><input id="useMic" type="checkbox" checked> Mic</label>
+   </div>
   </div>
-  <div class="trimHeading"><h3>Trim</h3><output id="trimLength" aria-live="off"></output></div>
-  <div class="trimRow">
-   <div><label for="trimStart">Start (sec)</label><input id="trimStart" type="number" min="0" value="0" step="0.1">
-    <input id="trimStartRange" type="range" min="0" max="0" value="0" step="0.1" aria-label="Trim start"></div>
-   <div><label for="trimEnd">End (sec)</label><input id="trimEnd" type="number" min=".5" step="0.1">
-    <input id="trimEndRange" type="range" min=".5" max=".5" value=".5" step="0.1" aria-label="Trim end"></div>
-  </div>
-  <button id="playTrim" type="button">Play selection</button>
  </div>
-</div>
-<details><summary>Sound &amp; mood</summary>
-<label for="studioSound">VYBE soundtrack</label><select id="studioSound"><option value="">Original clip audio or your own file</option></select>
-<label for="track">Or add an audio file you can use</label>
-<input id="track" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/aac,audio/ogg">
-<small>Added audio replaces the clip sound.</small>
-<div class="row"><label for="mood">Mood</label><button id="ai" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>AI mood pick</button></div>
-<select id="mood"><option>Chill</option><option>Hype</option><option>Dreamy</option><option>Funny</option></select>
-<small id="aiNote" role="status">First use downloads a model.</small>
-</details>
-<label for="caption">Caption</label>
-<textarea id="caption" rows="2" maxlength="180" required placeholder="Add a caption"></textarea>
-<label><input id="rights" type="checkbox" required> I have permission to share this clip and soundtrack with the VYBE community.</label>
-<label><input id="reviewConsent" type="checkbox" required> I agree to automated video and caption checks by VYBE’s moderation providers.</label>
-<button class="primary" id="publish">Post reel</button>
-<p id="clipSubmission" role="status"></p>
+ <p id="cameraStatus" role="status"></p>
+ <div id="reelEditor" class="reelEditor" hidden>
+  <div class="editorHead"><button id="closeCamera" type="button">Camera</button><h1>Edit reel</h1><button id="reviewReel" class="primary" type="button">Next</button></div>
+  <figure id="editPreview">
+   <div class="reelFrame"><video id="preview" playsinline aria-label="Reel preview"></video></div>
+  </figure>
+  <div class="editorPlayback">
+   <button id="playTrim" type="button">Play preview</button>
+   <input id="editPosition" type="range" min="0" max="0" value="0" step=".05" aria-label="Preview position">
+   <output id="trimLength"></output>
+  </div>
+  <div id="editTools" class="editorTools" role="group" aria-label="Editing tools">
+   <button type="button" data-tool="trim" aria-pressed="true">Trim</button>
+   <button type="button" data-tool="sound" aria-pressed="false">Sound</button>
+   <button type="button" data-tool="frame" aria-pressed="false">Frame</button>
+   <button type="button" data-tool="colour" aria-pressed="false">Colour</button>
+  </div>
+  <section data-panel="trim" class="editPanel" aria-label="Trim clip">
+   <div class="trimRow">
+    <div><label for="trimStartRange">Start</label><output id="trimStartLabel">0:00</output><input id="trimStartRange" type="range" min="0" max="0" step=".01" value="0" aria-label="Trim start"></div>
+    <div><label for="trimEndRange">End</label><output id="trimEndLabel">0:00</output><input id="trimEndRange" type="range" min="0" max="0" step=".01" value="0" aria-label="Trim end"></div>
+   </div>
+  </section>
+  <section data-panel="sound" class="editPanel" aria-label="Soundtrack" hidden>
+   <label for="studioSound">VYBE soundtrack</label>
+   <select id="studioSound"><option value="">Original audio</option></select>
+   <label for="track">Or choose an audio file</label><input id="track" type="file" accept="audio/*">
+   <div id="songExcerpt" hidden>
+    <div class="mixTrack"><span id="excerptSelection"></span></div>
+    <div class="excerptLabel"><label for="soundStart">Song excerpt</label><output id="excerptWindow"></output></div>
+    <input id="soundStart" type="range" min="0" max="0" value="0" step=".01">
+    <button id="playExcerpt" type="button" disabled>Listen to excerpt</button>
+    <small>Selected music replaces the clip’s sound.</small>
+   </div>
+   <small id="soundStatus" role="status"></small>
+  </section>
+  <section data-panel="frame" class="editPanel" aria-label="Framing" hidden>
+   <div id="frameRatios" class="editorTools" role="group" aria-label="Frame size">
+    <button type="button" data-ratio="portrait" aria-pressed="true">9:16</button>
+    <button type="button" data-ratio="square" aria-pressed="false">1:1</button>
+    <button type="button" data-ratio="feed" aria-pressed="false">4:5</button>
+    <button type="button" data-ratio="landscape" aria-pressed="false">16:9</button>
+   </div>
+   <label for="frameZoom">Zoom <output id="zoomValue"></output></label><input id="frameZoom" type="range" min="100" max="200" value="100">
+   <label for="frameX">Horizontal position</label><input id="frameX" type="range" min="0" max="100" value="50">
+   <label for="frameY">Vertical position</label><input id="frameY" type="range" min="0" max="100" value="50">
+  </section>
+  <section data-panel="colour" class="editPanel" aria-label="Colour" hidden>
+   <div id="reelStyles" class="reelFilters" role="group" aria-label="Reel filter">
+    <button type="button" data-style="natural" aria-pressed="true">Original</button>
+    <button type="button" data-style="vivid" aria-pressed="false">Vivid</button>
+    <button type="button" data-style="warm" aria-pressed="false">Warm</button>
+    <button type="button" data-style="cool" aria-pressed="false">Cool</button>
+    <button type="button" data-style="soft" aria-pressed="false">Soft</button>
+    <button type="button" data-style="mono" aria-pressed="false">Mono</button>
+   </div>
+   <label for="toneLight">Brightness</label><input id="toneLight" type="range" min="65" max="135" value="100">
+   <label for="toneColour">Saturation</label><input id="toneColour" type="range" min="0" max="180" value="100">
+  </section>
+ </div>
+ <section id="reelReview" hidden>
+  <div class="editorHead"><button id="backToEdit" type="button">Edit</button><h1>Post reel</h1></div>
+  <div class="editPanel">
+   <p id="reviewSummary"></p>
+   <label for="caption">Caption</label><textarea id="caption" rows="2" maxlength="180" required placeholder="Add a caption"></textarea>
+   <div class="row"><label for="mood">Mood</label><button id="ai" type="button">Suggest mood</button></div>
+   <select id="mood"><option>Chill</option><option>Hype</option><option>Dreamy</option><option>Funny</option></select>
+   <small id="aiNote" role="status"></small>
+   <label class="reelConsent"><input id="rights" type="checkbox" required> I have permission to share this video and its audio.</label>
+   <label class="reelConsent"><input id="reviewConsent" type="checkbox" required> I agree to automated checks of this video and caption.</label>
+   <button class="primary" id="publish" type="submit">Post reel</button>
+  </div>
+ </section>
+ <p id="clipSubmission" role="status"></p>
+ <div id="reelDone" class="editPanel" hidden><button id="createAnother" type="button" class="primary">Create another reel</button></div>
 </form>
 </section>
 <section id="circle" hidden><h1 id="circleHeading">Chats</h1>
@@ -109,7 +145,8 @@
 <dialog id="statusViewer" class="socialDialog" aria-labelledby="statusViewerTitle">
  <div class="dialogHead"><h2 id="statusViewerTitle">Status</h2><button id="closeStatusViewer" class="iconButton" type="button" aria-label="Close status"></button></div>
  <p id="statusViewerMessage" role="status"></p>
- <video id="statusVideo" controls playsinline hidden aria-label="Status video"></video>
+ <div id="statusFrame" class="reelFrame" hidden><video id="statusVideo" playsinline aria-label="Status video"></video></div>
+ <button id="statusPlay" type="button" hidden>Pause</button>
 </dialog>
 </div>
 <div class="box" id="friendsPanel"><h2>Connections</h2><div id="contacts"></div>
@@ -119,7 +156,7 @@
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.6"></script>
+<script type="module" src="app.js?v=14.7"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

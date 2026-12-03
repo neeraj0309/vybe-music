@@ -7,7 +7,7 @@ const FORMATS = [
   'video/webm'
 ];
 
-export function mountReelCamera({onRecorded,onOpen}) {
+export function mountReelCamera({onRecorded}) {
   const get = id => document.getElementById(id);
   const stage = get('reelCamera');
   const view = get('cameraView');
@@ -15,6 +15,9 @@ export function mountReelCamera({onRecorded,onOpen}) {
   const flip = get('flipCamera');
   const clock = get('recordClock');
   const controls = get('cameraStatus');
+  const fallback = get('cameraFallback');
+  const pick = get('pick');
+  const nativeCamera = get('camera');
   const mic = get('useMic');
   let stream;
   let recorder;
@@ -27,7 +30,7 @@ export function mountReelCamera({onRecorded,onOpen}) {
     toggle.setAttribute('aria-label', active ? 'Stop recording' : 'Start recording');
     toggle.textContent = active ? 'Stop' : 'Record';
     flip.disabled = active;
-    mic.disabled = active;
+    mic.disabled = pick.disabled = nativeCamera.disabled = active;
   }
 
   function close() {
@@ -38,20 +41,20 @@ export function mountReelCamera({onRecorded,onOpen}) {
     for (const track of stream?.getTracks() ?? []) track.stop();
     stream = null;
     view.srcObject = null;
-    stage.hidden = true;
+    fallback.hidden = false;
+    toggle.disabled = flip.disabled = true;
     recordingState(false);
   }
 
   async function open() {
     close();
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
-      controls.textContent = 'In-app camera is unavailable here. Use Phone camera or Choose video.';
+      controls.textContent = 'In-app camera is unavailable here. Use Phone camera or Gallery.';
       return;
     }
 
     const request = generation;
-    onOpen?.();
-    stage.hidden = false;
+    fallback.hidden = true;
     clock.textContent = '0:00';
     toggle.disabled = flip.disabled = true;
     controls.textContent = 'Opening camera…';
@@ -81,7 +84,7 @@ export function mountReelCamera({onRecorded,onOpen}) {
       if (request !== generation) return;
       close();
       controls.textContent = error.name === 'NotAllowedError'
-        ? 'Allow camera access, or try Phone camera or Choose video.'
+        ? 'Allow camera access, or try Phone camera or Gallery.'
         : 'Camera unavailable. Try turning Microphone off, or choose a video.';
     }
   }
@@ -101,6 +104,7 @@ export function mountReelCamera({onRecorded,onOpen}) {
         audioBitsPerSecond: 96_000
       });
     } catch {
+      fallback.hidden = false;
       controls.textContent = 'Recording is unavailable in this browser. Try Phone camera.';
       return;
     }
@@ -144,6 +148,7 @@ export function mountReelCamera({onRecorded,onOpen}) {
     try {
       recording.start(500);
     } catch {
+      fallback.hidden = false;
       controls.textContent = 'Could not start recording. Try Phone camera.';
       return;
     }
@@ -160,11 +165,10 @@ export function mountReelCamera({onRecorded,onOpen}) {
   }
 
   get('openCamera').onclick = open;
-  get('closeCamera').onclick = () => { close(); controls.textContent = ''; };
   toggle.onclick = record;
   flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; open(); };
-  mic.onchange = () => { if (!stage.hidden && recorder?.state !== 'recording') open(); };
+  mic.onchange = () => { if (stream && recorder?.state !== 'recording') open(); };
   window.addEventListener('pagehide', close);
 
-  return {close};
+  return {open,close};
 }

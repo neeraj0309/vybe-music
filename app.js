@@ -1,6 +1,7 @@
 import {icon,setIcon} from './icons.js?v=14.4';
 import {mountSocial} from './social.js?v=14.4';
-import {mountReelCamera} from './reel-camera.js?v=14.3';
+import {mountReelCamera} from './reel-camera.js?v=14.7';
+import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.7';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=14.6';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
@@ -21,7 +22,7 @@ for (const [id, name, label] of [
  ['nextReel', 'down', 'Next reel']
 ]) setIcon($(id), name, label);
 
-let tab='music',request=0,selectedReel=null,reelStyle='natural',videoFile=null,recordedSeconds=0,previewUrl='',soundUrl='',classifier=null;
+let tab='music',request=0,selectedReel=null,classifier=null;
 const attached=new Map();
 const feed=$('cards');
 const reelPager=document.querySelector('.feedPager');
@@ -82,11 +83,14 @@ function stopClips(){
 function stopTunes(){
  try{$('player').contentDocument?.querySelector('audio')?.pause()}catch{}
 }
-function bindSound(video,url){
- attached.get(video)?.pause();
+function bindSound(video,url,{soundStart=0,videoStart=0}={}){
+ const previous=attached.get(video);
+ if(previous){previous.pause();previous.removeAttribute('src');previous.load()}
  if(!url){attached.delete(video);video.muted=false;return}
  const sound=new Audio(url);
  sound.preload='none';
+ sound.dataset.soundStart=String(soundStart);
+ sound.dataset.videoStart=String(videoStart);
  attached.set(video,sound);
  video.muted=true;
 }
@@ -95,14 +99,17 @@ function wire(video){
   stopTunes();
   document.querySelectorAll('main video').forEach(v=>{if(v!==video)v.pause()});
  });
- video.addEventListener('playing',()=>{
+ function syncSound(){
   const sound=attached.get(video);
-  if(!sound)return;
+  if(!sound||video.paused||video.seeking)return;
   video.muted=true;
-  if(Number.isFinite(sound.duration)&&video.currentTime>=sound.duration)return;
-  sound.currentTime=video.currentTime;
-  sound.play().catch(()=>{if(!video.paused)note('Soundtrack unavailable. Try play again.')});
- });
+  const position=Math.max(0,video.currentTime-Number(sound.dataset.videoStart)+Number(sound.dataset.soundStart));
+  if(Number.isFinite(sound.duration)&&position>=sound.duration){sound.pause();return}
+  sound.currentTime=position;
+  sound.play().catch(()=>{if(!video.paused&&attached.get(video)===sound)note('Soundtrack unavailable. Try play again.')});
+ }
+ video.addEventListener('playing',syncSound);
+ video.addEventListener('seeked',syncSound);
  for(const event of ['pause','waiting','ended','seeking'])
   video.addEventListener(event,()=>attached.get(video)?.pause());
  video.addEventListener('ratechange',()=>{
@@ -113,6 +120,7 @@ function wire(video){
  });
 }
 function switchTab(next){
+ if(next==='create'&&tab==='create')return;
  closeStatusViewer();
  circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';if(socialMode)circle.open();
  stopClips();if(!['music','search','library','discover','mix'].includes(next))stopTunes();
@@ -123,8 +131,10 @@ function switchTab(next){
  document.body.classList.toggle('reelMode',reelMode);
  document.querySelector('meta[name="theme-color"]').content=reelMode?'#121718':'#101517';
  if(!reelMode)clearCards();
- if(next!=='create')reelCamera.close();
+ document.body.classList.toggle('createMode',next==='create');
+ if(next!=='create'){reelCamera.close();reelEditor.pause()}
  $('create').hidden=next!=='create';
+ if(next==='create')reelEditor.enter();
  const musicMode=['music','search','library','discover','mix'].includes(next);
  $('music').hidden=!musicMode;
  if(musicMode){const frame=$('player');const section=next==='music'?'home':next;const go=()=>frame.contentWindow.showTab?.(section);if(frame.contentWindow.showTab)go();else frame.addEventListener('load',go,{once:true});}
@@ -137,7 +147,6 @@ function switchTab(next){
 document.querySelector('nav').onclick=e=>{
  const b=e.target.closest("button[data-tab]");if(b)switchTab(b.dataset.tab);
 };
-$('createStatus').onclick=()=>switchTab('status');$('createPlaylist').onclick=()=>{switchTab('library');$('player').contentWindow.createPlaylist?.()};
 $('account').onclick=()=>{
  switchTab('music');
  const frame=$('player');
@@ -243,7 +252,7 @@ function card(item){
  });
 
  wire(video);
- if(item.soundUrl)bindSound(video,item.soundUrl);
+ if(item.soundUrl)bindSound(video,item.soundUrl,item.edit_state?{soundStart:item.edit_state.sound_start,videoStart:start}:{});
  observer.observe(video);
  preloadObserver.observe(video);
  const meta=document.createElement('div');meta.className='caption';
@@ -346,7 +355,7 @@ function card(item){
   if(!audioSource.muted){
    if(video.paused)playback.click();
    else if(soundtrack&&soundtrack.paused){
-    soundtrack.currentTime=video.currentTime;soundtrack.play().catch(()=>note('Tap Play to hear the soundtrack.'));
+    soundtrack.currentTime=Math.max(0,video.currentTime-Number(soundtrack.dataset.videoStart)+Number(soundtrack.dataset.soundStart));soundtrack.play().catch(()=>note('Tap Play to hear the soundtrack.'));
    }
   }
  });
@@ -418,8 +427,7 @@ function card(item){
   try{await circle.status(item.id)}catch(e){note(e.message+' Open Chats to join first.')}
  }));
  if(item.starter)actions.append(reelButton('music','Use sound',()=>{
-  switchTab('create');$('composer').querySelector('details').open=true;
-  $('studioSound').value=item.id;selectSound();
+  switchTab('create');reelEditor.chooseSong(item.id);
  }));
  if(item.mine)actions.append(reelButton('remove','Delete reel',async()=>{
   if(!confirm('Delete your reel?'))return;
@@ -447,7 +455,13 @@ function card(item){
  progress.oninput=()=>{
   if(!progress.disabled){video.currentTime=start+Number(progress.value)*((end>start?Math.min(end,video.duration||end):video.duration)-start)/1000;updateProgress()}
  };
- el.append(video,meta,actions,playback,errorMessage,burst,progress);
+ if(item.edit_state){
+  const stage=document.createElement('div');stage.className='reelMediaStage';
+  const frame=document.createElement('div');frame.className='reelFrame';
+  frame.append(video);stage.append(frame);el.append(stage);
+  applyFrame(frame,video,item.edit_state,item.reel_style);
+ }else el.append(video);
+ el.append(meta,actions,playback,errorMessage,burst,progress);
  return el;
 }
 async function requireMember(){
@@ -474,6 +488,11 @@ function showFeed(target){
   if(reel)reel.scrollIntoView({block:'start'});
  }
 }
+async function reelMedia(ids){
+ const response=await db.rpc('vybe_reel_media_v147',{p_clips:ids});
+ if(response.error?.code==='PGRST202')return db.rpc('vybe_reel_media_v14',{p_clips:ids});
+ return response;
+}
 async function loadFeed(){
  const seq=++request,hot=tab==='hot';
  clearCards();
@@ -495,7 +514,7 @@ async function loadFeed(){
  }
  const demoIds=hot?[]:window.VYBE_TRACKS.filter(track=>track.reel).map(track=>track.id);
  const [media,metrics]=await Promise.all([
-  rows.length?db.rpc('vybe_reel_media_v14',{p_clips:rows.map(row=>row.id)}):{data:[]},
+  rows.length?reelMedia(rows.map(row=>row.id)):{data:[]},
   db.rpc('vybe_engagement_v14',{p_targets:[...rows.map(row=>row.id),...demoIds]})
  ]);
  if(media.error)throw media.error;
@@ -537,91 +556,9 @@ async function loadFeed(){
 
 }
 $('refresh').onclick=()=>{note('');loadFeed()};
-const preview=$('preview');
-const trimStart=$('trimStart'),trimEnd=$('trimEnd');
-const startRange=$('trimStartRange'),endRange=$('trimEndRange');
-const editor=$('reelEditor');
-const reelCamera=mountReelCamera({onRecorded:selectVideo,onOpen:()=>preview.pause()});
-wire(preview);
-function clipDuration(){
- return Number.isFinite(preview.duration)&&preview.duration>0?preview.duration:recordedSeconds;
-}
-function selectVideo(file,seconds=0){
- if(!file)return;
- if(file.size>25*1024*1024){$('cameraStatus').textContent='Choose a clip under 25 MB.';return}
- reelCamera.close();
- preview.pause();
- URL.revokeObjectURL(previewUrl);
- videoFile=file;recordedSeconds=seconds;
- previewUrl=URL.createObjectURL(file);
- preview.src=previewUrl;editor.hidden=false;
- trimStart.value='0';trimEnd.value='';
- startRange.value='0';
- $('trimLength').value='';
- $('cameraStatus').textContent='';
-}
-$('reelStyles').onclick=event=>{
- const button=event.target.closest('[data-style]');
- if(!button)return;
- reelStyle=button.dataset.style;
- $('editPreview').dataset.style=reelStyle;
- for(const option of $('reelStyles').querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
-};
-$('caption').oninput=()=>{$('previewCaption').textContent=$('caption').value};
-function syncTrim(){
- const start=Number(trimStart.value),end=Number(trimEnd.value);
- startRange.value=String(start);
- endRange.value=String(end);
- $('trimLength').value=end-start>=.5?(end-start).toFixed(1)+' s':'';
-}
-preview.addEventListener('loadedmetadata',()=>{
- const end=clipDuration();
- if(!Number.isFinite(end)||end<=0){
-  $('cameraStatus').textContent='Could not read this clip duration. Try an MP4 or record again.';
-  return;
- }
- const limit=String(Math.floor(end*10)/10);
- for(const input of [trimStart,trimEnd,startRange,endRange])input.max=limit;
- trimEnd.value=limit;
- syncTrim();
-});
-preview.addEventListener('error',()=>{
- if(videoFile)$('cameraStatus').textContent='This video could not be opened. Try another file.';
-});
-startRange.oninput=()=>{
- trimStart.value=Math.max(0,Math.min(Number(startRange.value),Number(trimEnd.value)-.5)).toFixed(1);
- preview.currentTime=Number(trimStart.value);syncTrim();
-};
-endRange.oninput=()=>{
- trimEnd.value=Math.min(clipDuration(),Math.max(Number(endRange.value),Number(trimStart.value)+.5)).toFixed(1);
- if(preview.currentTime>Number(trimEnd.value))preview.currentTime=Number(trimStart.value);
- syncTrim();
-};
-trimStart.onchange=()=>{if(videoFile&&trimStart.validity.valid)preview.currentTime=Number(trimStart.value);syncTrim()};
-trimEnd.onchange=syncTrim;
-$('playTrim').onclick=()=>{
- if(!videoFile)return;
- preview.currentTime=Number(trimStart.value);
- preview.play().catch(()=>$('cameraStatus').textContent='Could not play this clip.');
-};
-preview.addEventListener('timeupdate',()=>{
- const end=Number(trimEnd.value),start=Number(trimStart.value);
- if(end>start&&preview.currentTime>=end)preview.pause();
-});
-for(const id of ['pick','camera'])$(id).onchange=event=>{
- selectVideo(event.target.files[0]);
- event.target.value='';
-};
-const studio=$('studioSound');
-for(const s of window.VYBE_TRACKS.filter(t=>t.reuse))studio.add(new Option(s.title,s.id));
-function selectSound(){const s=window.VYBE_TRACKS.find(t=>t.id===studio.value);
- $('track').value='';$('preview').pause();URL.revokeObjectURL(soundUrl);soundUrl='';bindSound($('preview'),s?.url||'')}
-studio.onchange=selectSound;
-$('track').onchange=()=>{studio.value='';
- $('preview').pause();URL.revokeObjectURL(soundUrl);
- const f=$('track').files[0];soundUrl=f?URL.createObjectURL(f):'';
- bindSound($('preview'),soundUrl);
-};
+const reelCamera=mountReelCamera({onRecorded:(...args)=>reelEditor.selectVideo(...args)});
+const reelEditor=mountReelEditor({camera:reelCamera,bindSound,stopTunes});
+wire($('preview'));
 $('ai').onclick=async()=>{
  const caption=$('caption').value.trim();
  if(!caption){$('aiNote').textContent='Write a caption first.';return}
@@ -638,23 +575,26 @@ $('ai').onclick=async()=>{
  finally{$('ai').disabled=false}
 };
 $('composer').onsubmit=async e=>{
- e.preventDefault();const submit=$('publish');if(submit.disabled)return;
- submit.disabled=true;$('clipSubmission').textContent='Preparing reel…';
+ e.preventDefault();const submit=$('publish');if(submit.disabled||!reelEditor.inReview)return;
+ submit.disabled=$('backToEdit').disabled=true;$('clipSubmission').textContent='Preparing reel…';
  const uploaded=[];let insertStarted=false;
  try{
   const data=await requireMember();
-  const seconds=clipDuration();
-  let audio=$('track').files[0];
-  const song=window.VYBE_TRACKS.find(t=>t.id===studio.value&&t.reuse);
-  if(song){const response=await fetch(song.url);if(!response.ok)throw Error('Could not load selected track.');
-   audio=new File([await response.blob()],song.id+'.mp3',{type:'audio/mpeg'})}
-  if(!videoFile||!Number.isFinite(seconds)||seconds<=0||seconds>=60)
-   throw Error('Choose a playable clip under 60 seconds.');
-  if([videoFile,audio].some(f=>f&&f.size>25*1024*1024))throw Error('Each file must be 25 MB or smaller.');
+  const videoFile=reelEditor.file;
+  const {start:trim_start,end:trim_end}=reelEditor.trim();
+  const edit_state=reelEditor.edit();
+  if(!videoFile||!reelEditor.validWindow())throw Error('Choose a playable clip under 60 seconds and a trim of at least half a second.');
   const caption=$('caption').value.trim(),mood=$('mood').value;
   if(!caption)throw Error('Add a caption first.');
-  const trim_start=Number($('trimStart').value),trim_end=Number($('trimEnd').value);
-  if(trim_start<0||trim_end>seconds||Number((trim_end-trim_start).toFixed(3))<.5)throw Error('Choose a trim range of at least half a second.');
+  let audio=reelEditor.audioFile;
+  const song=reelEditor.song;
+  const reel_style=reelEditor.style;
+  if(song){
+   const response=await fetch(song.url);
+   if(!response.ok)throw Error('Could not load selected track.');
+   audio=new File([await response.blob()],song.id+'.mp3',{type:'audio/mpeg'});
+  }
+  if([videoFile,audio].some(f=>f&&f.size>25*1024*1024))throw Error('Each file must be 25 MB or smaller.');
   const id=crypto.randomUUID(),base=data.session.user.id+'/'+id+'/';
   const video=base+'video',sound=audio?base+'sound':null;
   $('clipSubmission').textContent='Uploading video…';
@@ -664,17 +604,14 @@ $('composer').onsubmit=async e=>{
    if(error)throw error;uploaded.push(path);
   }
   insertStarted=true;
-  const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound,reel_style:reelStyle,trim_start,trim_end,moderation_consent:true});
+  const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound,reel_style,trim_start,trim_end,edit_state,moderation_consent:true});
   if(error){if(status>=400&&status<500)insertStarted=false;throw error}
-  $('composer').reset();reelCamera.close();$('preview').pause();$('preview').removeAttribute('src');$('preview').load();
-  bindSound($('preview'),'');$('reelEditor').hidden=true;videoFile=null;recordedSeconds=0;
-  $('previewCaption').textContent='';$('reelStyles').querySelector('[data-style=natural]').click();
-  URL.revokeObjectURL(previewUrl);URL.revokeObjectURL(soundUrl);
+  reelEditor.reset();
   $('clipSubmission').textContent='Reel submitted. Check its status on your profile.';
  }catch(err){
   if(uploaded.length&&!insertStarted)await bucket.remove(uploaded);
-  $('clipSubmission').textContent=insertStarted?'Check your profile before retrying. '+err.message:err.message;
- }finally{submit.disabled=false}
+  $('clipSubmission').textContent=err.code==='PGRST204'?'Reel editing setup is incomplete. Apply the database update and retry.':insertStarted?'Check your profile before retrying. '+err.message:err.message;
+ }finally{submit.disabled=$('backToEdit').disabled=false}
 };
 function showReel(id){
  selectedReel=id;
@@ -688,9 +625,13 @@ $('profileTop').onclick=async()=>{
 };
 $("peopleTop").onclick=()=>social.discover();$("activityTop").onclick=()=>social.activity();
 const statusViewer=$('statusViewer'),statusVideo=$('statusVideo'),statusMessage=$('statusViewerMessage');
+const statusFrame=$('statusFrame'),statusPlay=$('statusPlay');
 let statusRequest=0,statusStart=0,statusEnd=0;
 setIcon($('closeStatusViewer'),'close','Close status');
 wire(statusVideo);
+statusPlay.onclick=()=>{if(statusVideo.paused)statusVideo.play().catch(()=>{});else statusVideo.pause()};
+statusVideo.addEventListener('play',()=>{statusPlay.textContent='Pause'});
+statusVideo.addEventListener('pause',()=>{statusPlay.textContent='Play'});
 function resetStatusVideo(){
  statusRequest++;
  statusStart=statusEnd=0;
@@ -698,7 +639,8 @@ function resetStatusVideo(){
  bindSound(statusVideo,null);
  statusVideo.removeAttribute('src');
  statusVideo.load();
- statusVideo.hidden=true;
+ statusFrame.hidden=statusPlay.hidden=true;
+ applyFrame(statusFrame,statusVideo,null);
  statusVideo.removeAttribute('data-style');
  statusMessage.textContent='';
 }
@@ -729,7 +671,7 @@ async function watchStatus(reel,label){
  if(!statusViewer.open)statusViewer.showModal();
  try{
   await requireMember();
-  const {data,error}=await db.rpc('vybe_reel_media_v14',{p_clips:[reel]});
+  const {data,error}=await reelMedia([reel]);
   if(error)throw error;
   const item=data?.find(row=>row.id===reel);
   if(!item?.video)throw Error('This status is unavailable.');
@@ -744,8 +686,9 @@ async function watchStatus(reel,label){
   statusEnd=Number(item.trim_end)||0;
   statusVideo.dataset.style=item.reel_style||'natural';
   statusVideo.src=urls.get(item.video);
-  if(urls.get(item.sound))bindSound(statusVideo,urls.get(item.sound));
-  statusVideo.hidden=false;
+  applyFrame(statusFrame,statusVideo,item.edit_state,item.reel_style);
+  if(urls.get(item.sound))bindSound(statusVideo,urls.get(item.sound),item.edit_state?{soundStart:item.edit_state.sound_start,videoStart:statusStart}:{});
+  statusFrame.hidden=statusPlay.hidden=false;
   statusMessage.textContent='';
   statusVideo.play().catch(()=>{if(current===statusRequest)statusMessage.textContent='Tap Play to start.'});
  }catch(error){
