@@ -1,4 +1,4 @@
-import {icon,setIcon} from './icons.js?v=14';
+import {icon,setIcon} from './icons.js?v=14.4';
 
 export function mountSocial({db,member,watch,openLibrary,createReel}) {
  const panel=document.createElement('dialog'); panel.className='socialDialog';panel.setAttribute('aria-labelledby','socialDialogTitle'); document.body.append(panel);

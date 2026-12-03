@@ -4,10 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#100e19">
+<meta name="theme-color" content="#101517">
 <title>VYBE Music</title>
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.2">
+<link rel="stylesheet" href="launch.css?v=14.4">
 </head>
 <body class="music">
 <script>if(new URLSearchParams(location.search).get("embedded")==="1"&&window.parent!==window)document.body.classList.add("embedded");</script>
@@ -106,14 +106,14 @@ oninput="renderSearch()">
 <div id="miniPlayer" class="mini">
 <div class="minirow">
 <button class="miniart" id="miniArt" aria-label="Now playing"
-onclick="openNowPlaying()">♫</button>
+onclick="openNowPlaying()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#music"></use></svg></button>
 <button class="miniinfo" onclick="openNowPlaying()">
 <b id="miniTitle">Choose a song</b>
 <small id="miniArtist">VYBE Music</small>
 </button>
-<button class="minibtn" aria-label="Previous track" onclick="previous()">⏮</button>
-<button class="minibtn" id="miniPlay" aria-label="Play" onclick="togglePlay()">▶</button>
-<button class="minibtn" aria-label="Next track" onclick="next()">⏭</button>
+<button class="minibtn" aria-label="Previous track" onclick="previous()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#previous"></use></svg></button>
+<button class="minibtn" id="miniPlay" aria-label="Play" onclick="togglePlay()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#play"></use></svg></button>
+<button class="minibtn" aria-label="Next track" onclick="next()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#next"></use></svg></button>
 </div>
 <p id="playbackNotice" class="playbackNotice" role="status"></p>
 <div class="minibar" aria-hidden="true">
@@ -123,30 +123,30 @@ onclick="openNowPlaying()">♫</button>
 
 <nav class="standaloneNav" aria-label="Music navigation">
 <button class="active" onclick="showTab('home',this)">
-<span>⌂</span>Home</button>
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#home"></use></svg>Home</button>
 <button onclick="showTab('search',this)">
-<span>⌕</span>Search</button>
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#search"></use></svg>Search</button>
 <button onclick="showTab('discover',this)">
-<span>♫</span>Discover</button>
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#discover"></use></svg>Discover</button>
 <button onclick="showTab('library',this)">
-<span>♡</span>Library</button>
-<button onclick="showTab('mix',this)"><span>✧</span>AI Mix</button>
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#library"></use></svg>Library</button>
+<button onclick="showTab('mix',this)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>AI Mix</button>
 </nav>
 
 <div id="nowPlaying" class="nowplaying hidden">
 <div class="nowtop">
-<button aria-label="Close now playing" onclick="closeNowPlaying()">⌄</button>
+<button aria-label="Close now playing" onclick="closeNowPlaying()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#down"></use></svg></button>
 <small>NOW PLAYING</small>
-<button aria-label="Add to playlist" onclick="choosePlaylist(current)">＋</button>
+<button aria-label="Add to playlist" onclick="choosePlaylist(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#plus"></use></svg></button>
 </div>
 
-<div class="bigart" id="bigArt">♫</div>
+<div class="bigart" id="bigArt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#wave"></use></svg></div>
 <div class="songhead">
 <div>
 <h2 id="fullTitle">Choose a song</h2>
 <p id="fullArtist">VYBE Music</p>
 </div>
-<button aria-label="Like track" id="fullHeart" onclick="like(current)">♡</button>
+<button aria-label="Like track" id="fullHeart" onclick="like(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#heart"></use></svg></button>
 </div>
 
 <input aria-label="Playback position" id="progress" type="range" min="0" max="100"
@@ -158,18 +158,18 @@ value="0" oninput="seek(this.value)">
 </div>
 
 <div class="bigcontrols">
-<button aria-label="Shuffle" id="shuffleBtn" onclick="toggleShuffle()">⇄</button>
-<button aria-label="Previous track" onclick="previous()">⏮</button>
+<button aria-label="Shuffle" id="shuffleBtn" aria-pressed="false" onclick="toggleShuffle()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#shuffle"></use></svg></button>
+<button aria-label="Previous track" onclick="previous()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#previous"></use></svg></button>
 <button class="mainplay" id="fullPlay" aria-label="Play"
-onclick="togglePlay()">▶</button>
-<button aria-label="Next track" onclick="next()">⏭</button>
-<button aria-label="Repeat" id="repeatBtn" onclick="toggleRepeat()">↻</button>
+onclick="togglePlay()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#play"></use></svg></button>
+<button aria-label="Next track" onclick="next()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#next"></use></svg></button>
+<button aria-label="Repeat" id="repeatBtn" aria-pressed="false" onclick="toggleRepeat()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#repeat"></use></svg></button>
 </div>
 
 <p id="fullPlaybackNotice" class="playbackNotice" role="status"></p>
 <div class="playerbottom">
-<button onclick="choosePlaylist(current)">＋ Playlist</button>
-<button onclick="showLicence(current)">ⓘ Track Info</button>
+<button onclick="choosePlaylist(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#plus"></use></svg>Playlist</button>
+<button onclick="showLicence(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#info"></use></svg>Track Info</button>
 </div>
 <p class="muted" id="repeatLabel" style="text-align:center">
 Repeat off
@@ -179,7 +179,7 @@ Repeat off
 <div id="modal" class="modal hidden"
 onclick="if(event.target===this)closeModal()">
 <div class="sheet">
-<button aria-label="Close" class="close" onclick="closeModal()">✕</button>
+<button aria-label="Close" class="close" onclick="closeModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#close"></use></svg></button>
 <div id="modalContent"></div>
 </div>
 </div>
@@ -217,6 +217,6 @@ onclick="switchAuth()">Create an account</button>
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14"></script>
+<script src="music.js?v=14.4"></script>
 </body>
 </html>

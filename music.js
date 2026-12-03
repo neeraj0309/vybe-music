@@ -197,16 +197,34 @@ function formatTime(s){
  String(Math.floor(s%60)).padStart(2,'0');
 }
 
+function musicIcon(name){
+ return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#${name}"></use></svg>`;
+}
+function trackArtwork(track){
+ return track?.artwork
+  ? `<img src="${esc(track.artwork)}" alt="" loading="lazy" decoding="async">`
+  : musicIcon('wave');
+}
+function updateMusicIcon(id,name,label){
+ const button=$(id);
+ const target='./ui-icons.svg?v=14.4#'+name;
+ const use=button.querySelector('use');
+ if(!use)button.innerHTML=musicIcon(name);
+ else if(use.getAttribute('href')!==target)use.setAttribute('href',target);
+ if(label)button.setAttribute('aria-label',label);
+}
 function syncPlayer(){
  const s=songs[current];
  $('miniTitle').textContent=started?s.title:'Choose a song';
  $('miniArtist').textContent=started?s.artist:'VYBE Music';
- $('miniArt').textContent=started?s.emoji:'♫';
- $('bigArt').textContent=started?s.emoji:'♫';
+ $('miniArt').innerHTML=trackArtwork(started?s:null);
+ $('bigArt').innerHTML=trackArtwork(started?s:null);
  $('fullTitle').textContent=started?s.title:'Choose a song';
  $('fullArtist').textContent=started?s.artist:'VYBE Music';
- $('fullHeart').textContent=favourites.includes(current)?'♥':'♡';
- $('fullHeart').classList.toggle('selected',favourites.includes(current));
+ const liked=favourites.includes(current);
+ $('fullHeart').classList.toggle('selected',liked);
+ $('fullHeart').setAttribute('aria-pressed',String(liked));
+ updateMusicIcon('fullHeart','heart',liked?'Remove from liked songs':'Like track');
  updateButton();
 }
 
@@ -258,11 +276,7 @@ function togglePlay(){
 }
 
 function updateButton(){
- const symbol=audio.paused?'▶':'⏸';
- for(const id of ['miniPlay','fullPlay']){
-  $(id).textContent=symbol;
-  $(id).setAttribute('aria-label',audio.paused?'Play':'Pause');
- }
+ for(const id of ['miniPlay','fullPlay'])updateMusicIcon(id,audio.paused?'play':'pause',audio.paused?'Play':'Pause');
 }
 
 function next(){
@@ -289,6 +303,7 @@ function seek(v){
 function toggleShuffle(){
  shuffle=!shuffle;
  $('shuffleBtn').classList.toggle('selected',shuffle);
+ $('shuffleBtn').setAttribute('aria-pressed',String(shuffle));
 }
 
 function toggleRepeat(){
@@ -297,7 +312,8 @@ function toggleRepeat(){
   'Repeat off','Repeat all','Repeat one'
  ][repeat];
  $('repeatBtn').classList.toggle('selected',repeat!==0);
- $('repeatBtn').textContent=repeat===2?'↻₁':'↻';
+ $('repeatBtn').setAttribute('aria-pressed',String(repeat!==0));
+ updateMusicIcon('repeatBtn',repeat===2?'repeat-one':'repeat',$('repeatLabel').textContent);
 }
 
 audio.ontimeupdate=()=>{
@@ -335,15 +351,15 @@ function closeNowPlaying(){
 
 function trackRow(s,i,add=true){
  return `<div class="track">
- <button class="cover" aria-label="Play ${esc(s.title)}" onclick="playSong(${i})">${s.emoji}</button>
+ <button class="cover" aria-label="Play ${esc(s.title)}" onclick="playSong(${i})">${trackArtwork(s)}</button>
  <button class="details" onclick="playSong(${i})">
  <b>${esc(s.title)}</b>
  <small>${esc(s.artist)} · ${esc(s.genre)}</small></button>
  <button class="iconbtn ${favourites.includes(i)?'selected':''}"
- aria-pressed="${favourites.includes(i)}" aria-label="${favourites.includes(i)?'Remove from liked songs':'Like track'}" onclick="like(${i})">${favourites.includes(i)?'♥':'♡'}</button>
+ aria-pressed="${favourites.includes(i)}" aria-label="${favourites.includes(i)?'Remove from liked songs':'Like track'}" onclick="like(${i})">${musicIcon('heart')}</button>
  ${add?`<button class="iconbtn"
- aria-label="Add to playlist" onclick="choosePlaylist(${i})">＋</button>`:''}
- <button class="iconbtn" aria-label="Track and licence information" onclick="showLicence(${i})">ⓘ</button>
+ aria-label="Add to playlist" onclick="choosePlaylist(${i})">${musicIcon('plus')}</button>`:''}
+ <button class="iconbtn" aria-label="Track and licence information" onclick="showLicence(${i})">${musicIcon('info')}</button>
  </div>`;
 }
 
@@ -357,7 +373,7 @@ function render(){
  $('miniPlayer').hidden=!songs.length;
  $('featured').innerHTML=songs.slice(0,6).map((s,i)=>`
  <button class="card" onclick="playSong(${i})">
- <div class="art">${s.artwork?'<img src="'+esc(s.artwork)+'" alt="" width="240" height="189">':s.emoji}</div>
+ <div class="art">${trackArtwork(s)}</div>
  <h3>${esc(s.title)}</h3>
  <p>${esc(s.artist)}</p></button>`).join('') ||
  '<p class="empty">No songs in the catalogue yet.</p>';
@@ -371,7 +387,7 @@ function render(){
  $('playlists').innerHTML=playlists.length?
  playlists.map((p,i)=>`
  <div class="playlist"><div class="playlisthead">
- <div><h3>🎵 ${esc(p.name)}</h3>
+ <div><h3>${esc(p.name)}</h3>
  <small>${p.tracks.length} songs</small></div>
  <button class="pill" onclick="openPlaylist(${i})">Open</button>
  </div></div>`).join(''):
@@ -467,7 +483,7 @@ function renderCatalogue(){
  $('artists').innerHTML=artists.map(a=>{
   const i=songs.findIndex(s=>s.artist===a);
   return `<button class="card" onclick="browseArtist(${i})">
-  <div class="art">🎤</div>
+  <div class="art">${musicIcon('profile')}</div>
   <h3>${esc(a)}</h3>
   <p>${songs.filter(s=>s.artist===a).length} tracks</p>
   </button>`;
@@ -477,7 +493,7 @@ function renderCatalogue(){
  $('albums').innerHTML=albums.map(a=>{
   const i=songs.findIndex(s=>s.album===a);
   return `<button class="card" onclick="browseAlbum(${i})">
-  <div class="art">💿</div>
+  <div class="art">${musicIcon('music')}</div>
   <h3>${esc(a)}</h3>
   <p>${songs.filter(s=>s.album===a).length} tracks</p>
   </button>`;
@@ -532,7 +548,7 @@ function choosePlaylist(i){
  openModal('<h2>Add to Playlist</h2>'+
  playlists.map((p,j)=>`
  <button class="sheetitem" onclick="addToPlaylist(${j},${i})">
- 🎵 ${esc(p.name)}</button>`).join(''));
+ ${musicIcon('music')}${esc(p.name)}</button>`).join(''));
 }
 
 function addToPlaylist(p,i){
@@ -562,7 +578,7 @@ function openPlaylist(p){
  <p class="muted">${tracks.length} songs</p>`+
  (tracks.length?tracks.map(i=>`
  <div class="track">
- <button class="cover" aria-label="Play ${esc(songs[i].title)}" onclick="playSong(${i})">${songs[i].emoji}</button>
+ <button class="cover" aria-label="Play ${esc(songs[i].title)}" onclick="playSong(${i})">${trackArtwork(songs[i])}</button>
  <button class="details" onclick="playSong(${i})">
  <b>${esc(songs[i].title)}</b>
  <small>${esc(songs[i].artist)}</small></button>

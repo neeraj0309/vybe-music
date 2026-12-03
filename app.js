@@ -1,5 +1,5 @@
-import {icon,setIcon} from './icons.js?v=14';
-import {mountSocial} from './social.js?v=14.1';
+import {icon,setIcon} from './icons.js?v=14.4';
+import {mountSocial} from './social.js?v=14.4';
 import {mountReelCamera} from './reel-camera.js?v=14.3';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=13';
@@ -119,7 +119,7 @@ function switchTab(next){
  const reelMode=next==='feed'||next==='hot';
  $('watch').hidden=!reelMode;
  document.body.classList.toggle('reelMode',reelMode);
- document.querySelector('meta[name="theme-color"]').content=reelMode?'#171222':'#100e19';
+ document.querySelector('meta[name="theme-color"]').content=reelMode?'#121718':'#101517';
  if(!reelMode)clearCards();
  if(next!=='create')reelCamera.close();
  $('create').hidden=next!=='create';
@@ -303,7 +303,7 @@ function card(item){
   }
  }
  drawCount(commentButton,'comment','Comments',item.comments);
- const share=reelButton('share','Repost to your profile',async()=>{
+ const share=reelButton('repost','Repost to your profile',async()=>{
   if(share.disabled)return;
   share.disabled=true;
   const save=!item.shared;
@@ -315,14 +315,14 @@ function card(item){
   }catch(error){note(error.message)}finally{share.disabled=false}
  });
  function drawShare(){
-  drawCount(share,'share',item.shared?'Remove repost':'Repost to your profile',item.shares);
+  drawCount(share,'repost',item.shared?'Remove repost':'Repost to your profile',item.shares);
   share.setAttribute('aria-pressed',String(Boolean(item.shared)));
  }
  drawShare();
  if(canLike)actions.append(heart);
  if(!item.starter)actions.append(commentButton);
  if(!item.guest)actions.append(share);
- if(!item.starter)actions.append(reelButton('status','Add reel to status',async()=>{
+ if(!item.starter)actions.append(reelButton('add-status','Add reel to status',async()=>{
   try{await circle.status(item.id)}catch(e){note(e.message+' Open Chats to join first.')}
  }));
  actions.append(volume);
