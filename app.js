@@ -1,5 +1,6 @@
 import {icon,setIcon} from './icons.js?v=14';
 import {mountSocial} from './social.js?v=14.1';
+import {mountReelCamera} from './reel-camera.js?v=14.3';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=13';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
@@ -20,7 +21,7 @@ for (const [id, name, label] of [
  ['nextReel', 'down', 'Next reel']
 ]) setIcon($(id), name, label);
 
-let tab='music',request=0,selectedReel=null,reelStyle='natural',videoFile=null,previewUrl='',soundUrl='',classifier=null;
+let tab='music',request=0,selectedReel=null,reelStyle='natural',videoFile=null,recordedSeconds=0,previewUrl='',soundUrl='',classifier=null;
 const attached=new Map();
 const feed=$('cards');
 const reelPager=document.querySelector('.feedPager');
@@ -120,6 +121,7 @@ function switchTab(next){
  document.body.classList.toggle('reelMode',reelMode);
  document.querySelector('meta[name="theme-color"]').content=reelMode?'#171222':'#100e19';
  if(!reelMode)clearCards();
+ if(next!=='create')reelCamera.close();
  $('create').hidden=next!=='create';
  const musicMode=['music','search','library','discover','mix'].includes(next);
  $('music').hidden=!musicMode;
@@ -340,9 +342,9 @@ function card(item){
  progress.type='range';progress.className='reelProgress';progress.min='0';progress.max='1000';progress.value='0';progress.disabled=true;
  progress.setAttribute('aria-label','Reel playback position');
  function updateProgress(){
-  progress.disabled=!Number.isFinite(video.duration)||video.duration<=0;
+  progress.disabled=!(end>start)&&(!Number.isFinite(video.duration)||video.duration<=0);
   if(progress.disabled)return;
-  const length=(end&&end<=video.duration?end:video.duration)-start;
+  const length=(end>start?Math.min(end,video.duration||end):video.duration)-start;
   const time=Math.max(0,Math.min(1,(video.currentTime-start)/length));
   progress.value=String(Math.round(time*1000));
   progress.style.setProperty('--played',time*100+'%');
@@ -352,7 +354,7 @@ function card(item){
  video.addEventListener('loadedmetadata',updateProgress);
  video.addEventListener('timeupdate',updateProgress);
  progress.oninput=()=>{
-  if(!progress.disabled){video.currentTime=start+Number(progress.value)*((end&&end<=video.duration?end:video.duration)-start)/1000;updateProgress()}
+  if(!progress.disabled){video.currentTime=start+Number(progress.value)*((end>start?Math.min(end,video.duration||end):video.duration)-start)/1000;updateProgress()}
  };
  el.append(video,meta,actions,playback,errorMessage,burst,progress);
  return el;
@@ -443,14 +445,28 @@ async function loadFeed(){
 
 }
 $('refresh').onclick=()=>{note('');loadFeed()};
-wire($('preview'));
-function chooseVideo(input,other){
- const f=input.files[0];if(!f)return;
- other.value='';$('preview').pause();
+const preview=$('preview');
+const trimStart=$('trimStart'),trimEnd=$('trimEnd');
+const startRange=$('trimStartRange'),endRange=$('trimEndRange');
+const editor=$('reelEditor');
+const reelCamera=mountReelCamera({onRecorded:selectVideo,onOpen:()=>preview.pause()});
+wire(preview);
+function clipDuration(){
+ return Number.isFinite(preview.duration)&&preview.duration>0?preview.duration:recordedSeconds;
+}
+function selectVideo(file,seconds=0){
+ if(!file)return;
+ if(file.size>25*1024*1024){$('cameraStatus').textContent='Choose a clip under 25 MB.';return}
+ reelCamera.close();
+ preview.pause();
  URL.revokeObjectURL(previewUrl);
- videoFile=f;previewUrl=URL.createObjectURL(f);
- $('preview').src=previewUrl;$('reelEditor').hidden=false;
- $('trimStart').value='0';$('trimEnd').value='';
+ videoFile=file;recordedSeconds=seconds;
+ previewUrl=URL.createObjectURL(file);
+ preview.src=previewUrl;editor.hidden=false;
+ trimStart.value='0';trimEnd.value='';
+ startRange.value='0';
+ $('trimLength').value='';
+ $('cameraStatus').textContent='';
 }
 $('reelStyles').onclick=event=>{
  const button=event.target.closest('[data-style]');
@@ -460,20 +476,50 @@ $('reelStyles').onclick=event=>{
  for(const option of $('reelStyles').querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
 };
 $('caption').oninput=()=>{$('previewCaption').textContent=$('caption').value};
-$('preview').addEventListener('loadedmetadata',()=>{
- const end=$('preview').duration;
- if(!Number.isFinite(end))return;
+function syncTrim(){
+ const start=Number(trimStart.value),end=Number(trimEnd.value);
+ startRange.value=String(start);
+ endRange.value=String(end);
+ $('trimLength').value=end-start>=.5?(end-start).toFixed(1)+' s':'';
+}
+preview.addEventListener('loadedmetadata',()=>{
+ const end=clipDuration();
+ if(!Number.isFinite(end)||end<=0){
+  $('cameraStatus').textContent='Could not read this clip duration. Try an MP4 or record again.';
+  return;
+ }
  const limit=String(Math.floor(end*10)/10);
- for(const id of ['trimStart','trimEnd'])$(id).max=limit;
- $('trimEnd').value=limit;
+ for(const input of [trimStart,trimEnd,startRange,endRange])input.max=limit;
+ trimEnd.value=limit;
+ syncTrim();
 });
-$('trimStart').onchange=()=>{if(videoFile)$('preview').currentTime=Number($('trimStart').value)};
-$('preview').addEventListener('timeupdate',()=>{
- const end=Number($('trimEnd').value),start=Number($('trimStart').value);
- if(end>start&&$('preview').currentTime>=end)$('preview').pause();
+preview.addEventListener('error',()=>{
+ if(videoFile)$('cameraStatus').textContent='This video could not be opened. Try another file.';
 });
-$('pick').onchange=()=>chooseVideo($('pick'),$('camera'));
-$('camera').onchange=()=>chooseVideo($('camera'),$('pick'));
+startRange.oninput=()=>{
+ trimStart.value=Math.max(0,Math.min(Number(startRange.value),Number(trimEnd.value)-.5)).toFixed(1);
+ preview.currentTime=Number(trimStart.value);syncTrim();
+};
+endRange.oninput=()=>{
+ trimEnd.value=Math.min(clipDuration(),Math.max(Number(endRange.value),Number(trimStart.value)+.5)).toFixed(1);
+ if(preview.currentTime>Number(trimEnd.value))preview.currentTime=Number(trimStart.value);
+ syncTrim();
+};
+trimStart.onchange=()=>{if(videoFile&&trimStart.validity.valid)preview.currentTime=Number(trimStart.value);syncTrim()};
+trimEnd.onchange=syncTrim;
+$('playTrim').onclick=()=>{
+ if(!videoFile)return;
+ preview.currentTime=Number(trimStart.value);
+ preview.play().catch(()=>$('cameraStatus').textContent='Could not play this clip.');
+};
+preview.addEventListener('timeupdate',()=>{
+ const end=Number(trimEnd.value),start=Number(trimStart.value);
+ if(end>start&&preview.currentTime>=end)preview.pause();
+});
+for(const id of ['pick','camera'])$(id).onchange=event=>{
+ selectVideo(event.target.files[0]);
+ event.target.value='';
+};
 const studio=$('studioSound');
 for(const s of window.VYBE_TRACKS.filter(t=>t.reuse))studio.add(new Option(s.title,s.id));
 function selectSound(){const s=window.VYBE_TRACKS.find(t=>t.id===studio.value);
@@ -505,7 +551,7 @@ $('composer').onsubmit=async e=>{
  const uploaded=[];let insertStarted=false;
  try{
   const data=await requireMember();
-  const seconds=$('preview').duration;
+  const seconds=clipDuration();
   let audio=$('track').files[0];
   const song=window.VYBE_TRACKS.find(t=>t.id===studio.value&&t.reuse);
   if(song){const response=await fetch(song.url);if(!response.ok)throw Error('Could not load selected track.');
@@ -516,7 +562,7 @@ $('composer').onsubmit=async e=>{
   const caption=$('caption').value.trim(),mood=$('mood').value;
   if(!caption)throw Error('Add a caption first.');
   const trim_start=Number($('trimStart').value),trim_end=Number($('trimEnd').value);
-  if(trim_start<0||trim_end>seconds||trim_end-trim_start<.5)throw Error('Choose a trim range of at least half a second.');
+  if(trim_start<0||trim_end>seconds||Number((trim_end-trim_start).toFixed(3))<.5)throw Error('Choose a trim range of at least half a second.');
   const id=crypto.randomUUID(),base=data.session.user.id+'/'+id+'/';
   const video=base+'video',sound=audio?base+'sound':null;
   $('clipSubmission').textContent='Uploading video…';
@@ -528,8 +574,8 @@ $('composer').onsubmit=async e=>{
   insertStarted=true;
   const {error,status}=await db.from('vybe_clips').insert({id,caption,mood,video,sound,reel_style:reelStyle,trim_start,trim_end,moderation_consent:true});
   if(error){if(status>=400&&status<500)insertStarted=false;throw error}
-  $('composer').reset();$('preview').pause();$('preview').removeAttribute('src');$('preview').load();
-  bindSound($('preview'),'');$('reelEditor').hidden=true;videoFile=null;
+  $('composer').reset();reelCamera.close();$('preview').pause();$('preview').removeAttribute('src');$('preview').load();
+  bindSound($('preview'),'');$('reelEditor').hidden=true;videoFile=null;recordedSeconds=0;
   $('previewCaption').textContent='';$('reelStyles').querySelector('[data-style=natural]').click();
   URL.revokeObjectURL(previewUrl);URL.revokeObjectURL(soundUrl);
   $('clipSubmission').textContent='Reel submitted. Check its status on your profile.';

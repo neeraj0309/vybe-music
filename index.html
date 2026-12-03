@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.2">
+<link rel="stylesheet" href="launch.css?v=14.3">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -42,20 +42,46 @@
 <h1>Create</h1><div class="createChoices"><button id="createStatus">Post a status</button><button id="createPlaylist">New playlist</button></div>
 <form id="composer" class="box">
 <h2>New reel</h2>
-<label for="pick">Video</label>
-<input id="pick" type="file" accept="video/mp4,video/webm,video/quicktime">
-<label for="camera">Record on this device</label>
-<input id="camera" type="file" accept="video/*" capture="environment">
-<p>MP4 recommended · under 60 sec · 25 MB max.</p>
-<div id="reelEditor" class="reelEditor" hidden>
- <div class="row" id="reelStyles" role="group" aria-label="Reel template">
-  <button type="button" data-style="natural" aria-pressed="true">Original</button>
-  <button type="button" data-style="warm" aria-pressed="false">Warm 9:16</button>
-  <button type="button" data-style="mono" aria-pressed="false">Mono 9:16</button>
+<div class="reelSources">
+ <button class="primary" id="openCamera" type="button">Open camera</button>
+ <label class="reelFileButton">Choose video<input id="pick" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+ <label class="reelFileButton">Phone camera<input id="camera" type="file" accept="video/*" capture="environment"></label>
+</div>
+<div id="reelCamera" class="reelCamera" hidden>
+ <video id="cameraView" aria-label="Camera preview" muted playsinline autoplay></video>
+ <div class="cameraHead">
+  <button id="closeCamera" type="button" aria-label="Close camera">✕</button>
+  <time id="recordClock">0:00</time>
+  <button id="flipCamera" type="button">Flip</button>
  </div>
+ <div class="captureControl">
+  <button id="recordReel" type="button" aria-label="Start recording">Record</button>
+ </div>
+</div>
+<label class="micChoice"><input id="useMic" type="checkbox" checked> Microphone</label>
+<p id="cameraStatus" role="status"></p>
+<p class="reelLimit">Under 60 sec · 25 MB max</p>
+<div id="reelEditor" class="reelEditor" hidden>
  <figure id="editPreview" data-style="natural"><video id="preview" controls playsinline></video><figcaption id="previewCaption"></figcaption></figure>
- <div class="trimRow"><label>Start (sec)<input id="trimStart" type="number" min="0" value="0" step="0.1"></label>
- <label>End (sec)<input id="trimEnd" type="number" min=".5" step="0.1"></label></div>
+ <div class="reelEditControls">
+  <h3>Filters</h3>
+  <div id="reelStyles" class="reelFilters" role="group" aria-label="Reel filter">
+   <button type="button" data-style="natural" aria-pressed="true">Original</button>
+   <button type="button" data-style="vivid" aria-pressed="false">Vivid</button>
+   <button type="button" data-style="warm" aria-pressed="false">Warm</button>
+   <button type="button" data-style="cool" aria-pressed="false">Cool</button>
+   <button type="button" data-style="soft" aria-pressed="false">Soft</button>
+   <button type="button" data-style="mono" aria-pressed="false">Mono</button>
+  </div>
+  <div class="trimHeading"><h3>Trim</h3><output id="trimLength" aria-live="off"></output></div>
+  <div class="trimRow">
+   <div><label for="trimStart">Start (sec)</label><input id="trimStart" type="number" min="0" value="0" step="0.1">
+    <input id="trimStartRange" type="range" min="0" max="0" value="0" step="0.1" aria-label="Trim start"></div>
+   <div><label for="trimEnd">End (sec)</label><input id="trimEnd" type="number" min=".5" step="0.1">
+    <input id="trimEndRange" type="range" min=".5" max=".5" value=".5" step="0.1" aria-label="Trim end"></div>
+  </div>
+  <button id="playTrim" type="button">Play selection</button>
+ </div>
 </div>
 <details><summary>Sound &amp; mood</summary>
 <label for="studioSound">VYBE soundtrack</label><select id="studioSound"><option value="">Original clip audio or your own file</option></select>
@@ -86,7 +112,7 @@
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.2"></script>
+<script type="module" src="app.js?v=14.3"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

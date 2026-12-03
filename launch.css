@@ -101,18 +101,75 @@ input::placeholder, textarea::placeholder { color: #b5a5c7; opacity: 1; }
 .app.reelMode > header, .app.reelMode > nav { background: #171222; border-color: #423451; }
 .socialDialog.reelComments { background: #251b36; border-color: #5a4678; }
 .reelCommentForm button { background: var(--pink); color: #281122; }
-.reelEditor { margin:14px 0;padding:13px;border-radius:17px;background:#322544 }
-.reelEditor .row { justify-content:start!important }
-.reelEditor .row button[aria-pressed="true"] { color:#201331;background:var(--violet);border-color:var(--violet) }
-.reelEditor .row button { font-size:14px }
-#editPreview { width:min(100%,235px);margin:12px auto;aspect-ratio:9/16;background:#1c142b;position:relative;overflow:hidden;border-radius:14px }
-#editPreview video { margin:0;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0 }
-#editPreview[data-style="natural"] video { object-fit:contain }
-:is(#editPreview,#cards article)[data-style="warm"] video { filter:saturate(1.20) sepia(.14) contrast(1.04) }
-:is(#editPreview,#cards article)[data-style="mono"] video { filter:grayscale(1) contrast(1.13) }
-#cards article:is([data-style="warm"],[data-style="mono"]) video { object-fit:cover }
-#editPreview figcaption { position:absolute;inset:auto 0 0;padding:6px 10px 14px;color:white;font-weight:750;background:linear-gradient(transparent,#000b);pointer-events:none;overflow-wrap:anywhere }
-.trimRow { display:grid;grid-template-columns:1fr 1fr;gap:8px }
+/* Reel composer */
+#create { max-width: 720px; }
+#create h1 { margin-bottom: 12px; }
+#composer { padding: clamp(12px, 4vw, 21px); background: #1a1427; border-color: #58446b; }
+#composer > h2 { margin-bottom: 10px; }
+.reelSources { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+#composer .reelFileButton {
+  position: relative; display: grid; place-items: center; margin: 0; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 12px; padding: 6px 11px; background: var(--panel);
+  cursor: pointer;
+}
+#composer .reelFileButton input {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+}
+.reelFileButton:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+#composer .micChoice { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+#cameraStatus:empty { display: none; }
+#cameraStatus, .reelLimit { margin: 6px 0 0; font-size: 13px; }
+.reelCamera, #editPreview {
+  position: relative; isolation: isolate; overflow: hidden; width: min(100%, 300px);
+  margin: 10px auto; aspect-ratio: 9/16; border-radius: 17px; background: #100c19; border: 1px solid #59466f;
+}
+.reelCamera { width: min(100%, 300px, max(140px, calc((100dvh - 275px) * 9 / 16))); }
+#composer :is(#cameraView,#preview) {
+  height: 100%; width: 100%; max-height: none; object-fit: cover; border-radius: 0; margin: 0;
+}
+#cameraView.frontFacing { transform: scaleX(-1); }
+.cameraHead, .captureControl { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 6px; padding: 10px; }
+.cameraHead { top: 0; justify-content: space-between; background: linear-gradient(#100a18b0, transparent); }
+.cameraHead button, .cameraHead time { background: #151021db; color: #fff; border: 1px solid #ffffff40; border-radius: 999px; }
+.cameraHead button { padding-inline: 10px; }
+.cameraHead time { padding: 5px 10px; font-variant-numeric: tabular-nums; font-size: 14px; }
+.isRecording .cameraHead time { color: #ffe9f1; background: #952046; }
+.captureControl { bottom: 0; justify-content: center; background: linear-gradient(transparent,#100a18b0); }
+#recordReel { min-width: 66px; min-height: 66px; border-radius: 50%; padding: 0; background: #ff9fcc; color: #321029; border: 4px solid #fff; font-size: 13px; }
+.isRecording #recordReel { background: #ce3562; color: white; }
+#composer:has(.reelCamera:not([hidden])) .reelEditor { display: none; }
+.reelEditor { margin: 13px 0; display: grid; gap: 10px; }
+#editPreview { margin: 0 auto; }
+#editPreview[data-style="natural"] #preview { object-fit: contain; }
+#editPreview figcaption { position:absolute;inset:auto 0 36px;padding:6px 10px;color:white;font-weight:750;background:linear-gradient(transparent,#000b);pointer-events:none;overflow-wrap:anywhere }
+#editPreview figcaption:empty { display: none; }
+.reelEditControls { border: 1px solid #524369; border-radius: 16px; background: #251c36; padding: clamp(10px,3vw,16px); }
+.reelEditControls h3 { margin: 0 0 8px; }
+.reelFilters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.reelFilters button { min-width: 0; display: grid; gap: 4px; padding: 5px; font-size: 12px; }
+.reelFilters button::before { content: ""; min-height: 22px; border-radius: 7px; background: linear-gradient(120deg,#7c8a9b,#bb8f81); }
+.reelFilters [data-style="vivid"]::before { background: linear-gradient(120deg,#e53986,#9466ed,#a8e641); }
+.reelFilters [data-style="warm"]::before { background: linear-gradient(120deg,#e46843,#f3c360); }
+.reelFilters [data-style="cool"]::before { background: linear-gradient(120deg,#3375c8,#9de3e9); }
+.reelFilters [data-style="soft"]::before { background: linear-gradient(120deg,#eebdc9,#b6a0de); }
+.reelFilters [data-style="mono"]::before { background: linear-gradient(120deg,#303035,#d8d8df); }
+.reelFilters button[aria-pressed="true"] { color: #201331; background: var(--violet); border-color: var(--violet); }
+:is(#editPreview,#cards article)[data-style="vivid"] video { filter:saturate(1.55) contrast(1.14); }
+:is(#editPreview,#cards article)[data-style="warm"] video { filter:saturate(1.20) sepia(.14) contrast(1.04); }
+:is(#editPreview,#cards article)[data-style="cool"] video { filter:sepia(.22) hue-rotate(159deg) saturate(1.14); }
+:is(#editPreview,#cards article)[data-style="soft"] video { filter:contrast(.84) brightness(1.14) saturate(.82); }
+:is(#editPreview,#cards article)[data-style="mono"] video { filter:grayscale(1) contrast(1.13); }
+#cards article:is([data-style="vivid"],[data-style="warm"],[data-style="cool"],[data-style="soft"],[data-style="mono"]) video { object-fit:cover; }
+.trimHeading { display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:14px; }
+.trimHeading h3 { margin:0; }
+#trimLength { font-size:13px; color:var(--cyan); }
+.trimRow { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+#composer .trimRow label { margin: 4px 0; font-size: 13px; }
+#composer .trimRow input[type="range"] { width: 100%; padding: 0; accent-color: var(--violet); min-height: 26px; }
+#playTrim { margin-top: 6px; }
+@media (min-width:600px) {
+  .reelEditor { grid-template-columns: minmax(0,260px) minmax(0,1fr); align-items: start; }
+}
 #clipSubmission:empty { display:none }
 #clipSubmission { margin:8px 0 0 }
 #myReels article { padding:9px 0;border-top:1px solid var(--line) }
