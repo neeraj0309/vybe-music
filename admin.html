@@ -18,7 +18,7 @@
     <button id="manualMode" type="button" aria-pressed="false">Add files manually</button>
   </div>
   <div id="folderImport">
-    <p>Choose a folder containing your songs and <code>tracks.csv</code>. Studio reads the details before uploading anything.</p>
+    <p>Choose a folder containing your songs and <code>tracks.csv</code>. Studio previews the details and picks up embedded lyrics or matching .lyrics.txt files.</p>
     <label for="releaseFolder">Choose release folder</label><input id="releaseFolder" type="file" webkitdirectory multiple>
     <button id="downloadManifest" type="button">Download tracks.csv template</button>
     <p id="folderStatus" role="status"></p>
@@ -67,7 +67,7 @@
   <p id="uploadStatus" role="status"></p>
 </form>
 </section>
-<section id="library" hidden><h2>Music catalogue</h2><button id="refresh">Refresh catalogue</button><label>Search catalogue<input id="search" type="search"></label><label><input type="checkbox" id="selectall"> Select all visible tracks</label><button id="publish" class="primary">Publish selected rights-cleared tracks</button><button id="unpublish">Unpublish selected tracks</button><button id="verify">Verify selected rights records</button><small>Verify only after reviewing actual ownership or written permissions for every selected recording. Test metadata alone is not evidence.</small><p id="actionStatus" role="status" aria-live="polite"></p><p id="selectionCount"></p><div id="tracks"></div></section><section id="moderation" hidden><h2>Automatic reel checks</h2><p id="moderationCounts" role="status"></p><h2>Profile reports</h2><button id="loadReports">Refresh reports</button><p id="reportStatus" role="status"></p><div id="reports"></div></section><dialog id="lyricsDialog" class="lyricsDialog" aria-labelledby="lyricsEditTitle">
+<section id="library" hidden><h2>Music catalogue</h2><button id="refresh">Refresh catalogue</button><label>Search catalogue<input id="search" type="search"></label><label><input type="checkbox" id="selectall"> Select all visible tracks</label><button id="publish" class="primary">Publish selected rights-cleared tracks</button><button id="unpublish">Unpublish selected tracks</button><button id="verify">Verify selected rights records</button><button id="importEmbeddedLyrics" type="button">Import embedded lyrics</button><small>Verify only after reviewing actual ownership or written permissions for every selected recording. Test metadata alone is not evidence.</small><p id="actionStatus" role="status" aria-live="polite"></p><p id="selectionCount"></p><div id="tracks"></div></section><section id="moderation" hidden><h2>Automatic reel checks</h2><p id="moderationCounts" role="status"></p><h2>Profile reports</h2><button id="loadReports">Refresh reports</button><p id="reportStatus" role="status"></p><div id="reports"></div></section><dialog id="lyricsDialog" class="lyricsDialog" aria-labelledby="lyricsEditTitle">
 <form id="lyricsForm">
 <h2 id="lyricsEditTitle">Edit lyrics</h2>
 <p id="lyricsEditTrack"></p>
@@ -98,4 +98,4 @@
   <p id="creditStatus" role="status"></p>
 </form>
 </dialog>
-</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.11"></script></html>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.12"></script></html>

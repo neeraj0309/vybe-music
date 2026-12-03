@@ -1,3 +1,5 @@
+import {embeddedLyricsFromFile} from './studio-lyrics.js?v=14.12';
+
 export const columns = [
   'file','title','artist','language','genre','mood','album','rights_holder','licence_reference',
   'territory','licence_start','licence_expiry','streaming','commercial','reels','public_licence',
@@ -118,14 +120,18 @@ export async function readFolderManifest(files,mime) {
         if(!cover||!cover.size||cover.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(cover.type))
           throw Error('Choose a JPG, PNG or WebP cover up to 5 MB from this folder.');
       }
-      if(read('lyrics_file')){
-        const lyricsFile=byPath.get(pathKey(relativePath(data.lyrics_file)));
-        if(!lyricsFile||!lyricsFile.name.toLowerCase().endsWith('.txt')||lyricsFile.size>48*1024)
-          throw Error('Choose the matching UTF-8 .txt lyrics file.');
-        const body=(await lyricsFile.text()).trim(), credit=read('lyrics_credit');
-        if(!body||Array.from(body).length>12000||!credit||credit.length>300)
+      const sidecar=path.replace(/\.[^./]+$/,'.lyrics.txt');
+      const explicit=read('lyrics_file');
+      const lyricsFile=explicit?byPath.get(pathKey(relativePath(explicit))):byPath.get(pathKey(sidecar));
+      if((explicit||lyricsFile)&&(!lyricsFile||!lyricsFile.name.toLowerCase().endsWith('.txt')||lyricsFile.size>48*1024))
+        throw Error('Choose the matching UTF-8 .txt lyrics file.');
+      const body=lyricsFile?(await lyricsFile.text()).trim():/\.mp3$/i.test(path)?await embeddedLyricsFromFile(file):'';
+      if((explicit||lyricsFile)&&!body)throw Error('The lyrics file is empty.');
+      if(body){
+        const credit=read('lyrics_credit')||[data.artist,details.licence].filter(Boolean).join(' · ');
+        if(Array.from(body).length>12000||credit.length>300)
           throw Error('Enter up to 12,000 characters of lyrics and a credit of up to 300 characters.');
-        lyrics={body,credit,source_url:read('lyrics_source_url')||null};
+        lyrics={body,credit,source_url:read('lyrics_source_url')||read('source_url')||null};
       }
       entries.push({file,path,title:data.title,artist:data.artist,source:read('source_url'),state:'Ready',manifest:{details,rights,cover,lyrics}});
     }catch(error){issues.push('Row '+line+' — '+error.message);}

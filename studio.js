@@ -174,14 +174,42 @@ lyricsForm.onsubmit=event=>{event.preventDefault();void writeLyrics(false)};
 $('lyricsRemove').onclick=()=>{if(confirm('Remove lyrics for this track?'))void writeLyrics(true)};
 
 $('search').oninput=()=>{selected=new Set([...selected].filter(id=>catalogue.some(t=>t.id===id)));draw()};$('selectall').onchange=()=>{for(const t of visible()){if($('selectall').checked)selected.add(t.id);else selected.delete(t.id)}draw()};
-let managing=false;function action(fn){return run(async()=>{if(!admin||busy||managing)return;const rows=catalogue.filter(t=>selected.has(t.id));if(!rows.length)throw Error('Select tracks first.');managing=true;msg('Processing '+rows.length+' tracks…');for(const id of ['publish','unpublish','verify','refresh','save','saveDraft','logout'])$(id).disabled=true;try{await fn(rows)}finally{managing=false;for(const id of ['publish','unpublish','verify','refresh','save','saveDraft','logout'])$(id).disabled=false;await list()}})}
+let managing=false;function action(fn){return run(async()=>{if(!admin||busy||managing)return;const rows=catalogue.filter(t=>selected.has(t.id));if(!rows.length)throw Error('Select tracks first.');managing=true;msg('Processing '+rows.length+' tracks…');for(const id of ['publish','unpublish','verify','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=true;try{await fn(rows)}finally{managing=false;for(const id of ['publish','unpublish','verify','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=false;await list()}})}
 $('publish').onclick=action(async rows=>{const ready=rows.filter(t=>t.audio_path&&t.vybe_music_rights.some(eligible));const skipped=rows.filter(t=>!ready.includes(t));if(!ready.length)throw Error('0 published; '+skipped.length+' skipped: missing verified current worldwide commercial streaming rights or audio.');if(!confirm('Publish '+ready.length+' tracks; skip '+skipped.length+'?'))return;check(await db.from('vybe_tracks').update({is_published:true}).in('id',ready.map(t=>t.id)));ready.forEach(t=>selected.delete(t.id));msg(ready.length+' publishing flags updated; '+skipped.length+' skipped (rights or audio). Listener access remains subject to database checks.')});
 $('unpublish').onclick=action(async rows=>{check(await db.from('vybe_tracks').update({is_published:false}).in('id',rows.map(t=>t.id)));msg('Selected tracks unpublished. Previously issued playback URLs may remain valid until expiry.')});
 $('verify').onclick=action(async rows=>{if(rows.some(t=>t.is_published||t.vybe_music_rights.length!==1))throw Error('Verify only private drafts with exactly one reviewed rights record.');if(!confirm('I have reviewed actual ownership or written licence evidence for EVERY selected track and confirm the recorded rights, territory and dates are accurate.'))return;check(await db.from('vybe_music_rights').update({verified:true}).in('id',rows.map(t=>t.vybe_music_rights[0].id)));msg('Selected rights records marked verified by administrator. This does not publish tracks.')});
+async function saveMissingLyrics(id,lyrics){
+ const data=check(await db.from('vybe_track_lyrics').upsert(
+  {track_id:id,...lyrics},{onConflict:'track_id',ignoreDuplicates:true}
+ ).select('track_id'));
+ return Boolean(data?.length);
+}
+$('importEmbeddedLyrics').onclick=action(async rows=>{
+ if(!confirm('Confirm you have permission to display embedded lyrics for the selected songs.'))return;
+ const {embeddedLyricsFromUrl}=await import('./studio-lyrics.js?v=14.12');
+ const existing=new Set(check(await db.from('vybe_track_lyrics').select('track_id').in('track_id',rows.map(track=>track.id))).map(row=>row.track_id));
+ const missing=[], failed=[];
+ let saved=0, kept=0;
+ for(const track of rows){
+  if(existing.has(track.id)){kept++;continue}
+  if(!track.audio_path){missing.push(track.title);continue}
+  msg('Checking lyrics for '+track.title+'…');
+  try{
+   const audio=check(await db.storage.from('vybe-music').createSignedUrl(track.audio_path,120));
+   const body=await embeddedLyricsFromUrl(audio.signedUrl);
+   if(!body){missing.push(track.title);continue}
+   const credit=track.public_credit||[track.title+' by '+(track.vybe_artists?.name||'Unknown artist'),track.public_licence].filter(Boolean).join(' · ');
+   if(await saveMissingLyrics(track.id,{body,credit,source_url:track.public_source_url||null}))saved++;else kept++;
+  }catch{failed.push(track.title)}
+ }
+ msg(saved+' lyrics added. '+kept+' existing lyrics kept.'+
+   (missing.length?' No embedded lyrics found for '+missing.join(', ')+'.':'')+
+   (failed.length?' Could not check '+failed.join(', ')+'. Try again.':''));
+});
 $('auth').onsubmit=run(async()=>{check(await db.auth.signInWithPassword({email:$('email').value,password:$('password').value}));$('password').value='';await gate()});$('logout').onclick=run(async()=>{check(await db.auth.signOut());await gate()});$('refresh').onclick=run(list);
 let queue=[], busy=false, mode='folder', folderLoading=false;
 const queues={folder:[],manual:[]};
-function folderModule(){return import('./studio-folder.js?v=14.11')}
+function folderModule(){return import('./studio-folder.js?v=14.12')}
 function switchUploadMode(next){
  if(busy||folderLoading||next===mode)return;
  queues[mode]=queue;
@@ -437,16 +465,28 @@ $('upload').onsubmit=async event=>{
   busy=true;
   controls.forEach(([el])=>el.disabled=true);
   if(mode==='folder'&&prepared.size)await list();
-  const known=new Set(catalogue.map(row=>catalogueKey(row.title,row.vybe_artists?.name)));
+  const known=new Map();
+  for(const row of catalogue){
+   const key=catalogueKey(row.title,row.vybe_artists?.name);
+   known.set(key,known.has(key)?null:row.id);
+  }
   const artists=new Map(), albums=new Map();
-  let published=0,drafts=0,failed=0,skipped=0;
+  let published=0,drafts=0,failed=0,skipped=0,lyricsAdded=0;
   for(const entry of pending){
    const settings=prepared.get(entry);
    const key=settings?catalogueKey(settings.title,settings.name):null;
-   if(entry.manifest&&key&&known.has(key)){
-    entry.done=true;entry.state='Already in Catalogue';skipped++;render();continue;
-   }
    try{
+    if(entry.manifest&&key&&known.has(key)){
+     const id=known.get(key);
+     if(settings.lyrics&&id&&await saveMissingLyrics(id,settings.lyrics)){
+      entry.state='Lyrics added to existing track';lyricsAdded++;
+     }else{
+      entry.state=settings.lyrics&&!id?'Multiple matching tracks. Use Edit lyrics on the correct one.':'Already in Catalogue';
+      skipped++;
+     }
+     entry.done=true;
+     render();continue;
+    }
     entry.state=entry.release?'Confirming release':'Uploading';
     render();
     uploadStatus(entry.state+' · '+entry.title);
@@ -455,7 +495,7 @@ $('upload').onsubmit=async event=>{
      entry.pendingLyrics=settings.lyrics;
     }
     entry.saved??=check(await db.rpc('vybe_studio_save_track_v149',entry.release));
-    if(key)known.add(key);
+    if(key)known.set(key,entry.release.p_track.id);
     if(entry.pendingLyrics){
      check(await db.from('vybe_track_lyrics').upsert({
       track_id:entry.release.p_track.id,...entry.pendingLyrics
@@ -472,7 +512,7 @@ $('upload').onsubmit=async event=>{
    }
    render();
   }
-  uploadStatus(published+' published · '+drafts+' drafts saved · '+failed+' need attention.'+(skipped?' '+skipped+' already in Catalogue.':''));
+  uploadStatus(published+' published · '+drafts+' drafts saved · '+failed+' need attention.'+(skipped?' '+skipped+' already in Catalogue.':'')+(lyricsAdded?' '+lyricsAdded+' existing tracks received lyrics.':''));
   await list();
  }catch(err){uploadStatus(err.message)}
  finally{busy=false;controls.forEach(([el,wasDisabled])=>el.disabled=wasDisabled);render()}
