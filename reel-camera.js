@@ -21,6 +21,26 @@ export function mountReelCamera({onRecorded}) {
   const pick = get('pick');
   const nativeCamera = get('camera');
   const mic = get('useMic');
+  const access=get('deviceAccess'), accessStatus=get('cameraAccessStatus');
+  const micPreference='vybe-camera-mic', cameraPreference='vybe-camera-opened';
+  let tried=false, denied=false;
+  try{
+    mic.defaultChecked=mic.checked=localStorage.getItem(micPreference)!=='off';
+    tried=localStorage.getItem(cameraPreference)==='yes';
+  }catch{}
+  async function permission(name){
+    try{return (await navigator.permissions.query({name})).state}catch{return 'unknown'}
+  }
+  async function showAccess(){
+    if(!access.open)access.showModal();
+    get('allowCamera').textContent=mic.checked?'Allow camera and microphone':'Allow camera';
+    const [camera,microphone]=await Promise.all([permission('camera'),permission('microphone')]);
+    if(!access.open)return;
+    accessStatus.textContent=camera==='granted'&&(!mic.checked||microphone==='granted')?'Ready to use.':
+      camera==='denied'||mic.checked&&microphone==='denied'?'Change blocked access in your browser settings first.':
+      'Tap Allow to use your camera. Your browser will ask for access as needed.';
+  }
+
   let stream;
   let recorder;
   let generation = 0;
@@ -28,7 +48,7 @@ export function mountReelCamera({onRecorded}) {
   let tick;
   let frameRatio = 9/16;
   function drawGuide() {
-    if (!view.videoWidth || !view.videoHeight || !view.clientWidth || !view.clientHeight) {
+    if (stage.dataset.ratio==='portrait' || !view.videoWidth || !view.videoHeight || !view.clientWidth || !view.clientHeight) {
       guide.hidden = true;
       return;
     }
@@ -42,7 +62,7 @@ export function mountReelCamera({onRecorded}) {
   new ResizeObserver(drawGuide).observe(view);
   view.addEventListener('loadedmetadata',drawGuide);
   view.addEventListener('resize',drawGuide);
-  function setFrame(value) { frameRatio=value; drawGuide(); }
+  function setFrame(value, name) { frameRatio=value; stage.dataset.ratio=name; drawGuide(); }
 
   function recordingState(active) {
     stage.classList.toggle('isRecording', active);
@@ -62,12 +82,13 @@ export function mountReelCamera({onRecorded}) {
     stream = null;
     view.srcObject = null;
     guide.hidden = true;
+    if(access.open)access.close();
     fallback.hidden = false;
     toggle.disabled = flip.disabled = true;
     recordingState(false);
   }
 
-  async function open() {
+  async function open(force=false) {
     close();
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
       controls.textContent = 'In-app camera is unavailable here. Use Phone camera or Gallery.';
@@ -75,6 +96,17 @@ export function mountReelCamera({onRecorded}) {
     }
 
     const request = generation;
+    if(!force){
+      const [camera,microphone]=await Promise.all([permission('camera'),mic.checked?permission('microphone'):'granted']);
+      if(request!==generation)return;
+      const blocked=camera==='denied'||microphone==='denied';
+      const setup=camera==='prompt'||microphone==='prompt'||(!tried&&(camera==='unknown'||microphone==='unknown'));
+      if(blocked||setup||denied&&(camera==='unknown'||microphone==='unknown')){
+        controls.textContent=blocked?'Camera or microphone access is blocked in your browser settings.':'Set up camera access or choose a video from Gallery.';
+        return;
+      }
+    }
+    tried=true;
     fallback.hidden = true;
     clock.textContent = '0:00';
     toggle.disabled = flip.disabled = true;
@@ -88,6 +120,8 @@ export function mountReelCamera({onRecorded}) {
         for (const track of media.getTracks()) track.stop();
         return;
       }
+      denied=false;
+      try{localStorage.setItem(cameraPreference,'yes')}catch{}
       stream = media;
       view.srcObject = media;
       view.classList.toggle('frontFacing', media.getVideoTracks()[0]?.getSettings().facingMode === 'user');
@@ -104,6 +138,7 @@ export function mountReelCamera({onRecorded}) {
     } catch (error) {
       if (request !== generation) return;
       close();
+      denied=error.name==='NotAllowedError';
       controls.textContent = error.name === 'NotAllowedError'
         ? 'Allow camera access, or try Phone camera or Gallery.'
         : 'Camera unavailable. Try turning Microphone off, or choose a video.';
@@ -185,10 +220,16 @@ export function mountReelCamera({onRecorded}) {
     }, 200);
   }
 
-  get('openCamera').onclick = open;
+  get('openCamera').onclick=()=>void showAccess();
+  get('closeAccess').onclick=()=>access.close();
+  get('allowCamera').onclick=()=>void open(true);
   toggle.onclick = record;
-  flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; open(); };
-  mic.onchange = () => { if (stream && recorder?.state !== 'recording') open(); };
+  flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; void open(); };
+  mic.onchange = () => {
+    mic.defaultChecked=mic.checked;
+    try{localStorage.setItem(micPreference,mic.checked?'on':'off')}catch{}
+    if(stream&&recorder?.state!=='recording')void open();
+  };
   window.addEventListener('pagehide', close);
 
   return {open,close,setFrame};

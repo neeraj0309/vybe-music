@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.10">
+<link rel="stylesheet" href="launch.css?v=14.11">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -42,7 +42,7 @@
 <section id="create" hidden>
 <form id="composer">
  <div id="capturePane">
-  <div id="reelCamera" class="reelCamera">
+  <div id="reelCamera" class="reelCamera" data-ratio="portrait">
    <video id="cameraView" aria-label="Camera preview" muted playsinline autoplay></video>
    <div id="cameraGuide" class="cameraGuide" aria-hidden="true" hidden></div>
    <div class="cameraHead">
@@ -52,10 +52,20 @@
     <button id="flipCamera" type="button" aria-label="Flip camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#flip"></use></svg></button>
    </div>
    <div class="cameraFallback" id="cameraFallback">
-    <button id="openCamera" type="button">Open camera</button>
+    <button id="openCamera" type="button">Set up camera</button>
     <label class="reelFileButton">Phone camera<input id="camera" aria-label="Phone camera" type="file" accept="video/*" capture="environment"></label>
    </div>
    <p id="captureStatus" role="status"></p>
+   <dialog id="deviceAccess" class="deviceAccess" aria-labelledby="deviceAccessTitle">
+    <div class="deviceAccessHead"><h2 id="deviceAccessTitle">Device access</h2><button id="closeAccess" type="button" aria-label="Close device access">Close</button></div>
+    <dl>
+     <dt>Camera and microphone</dt><dd id="cameraAccessStatus">Checking browser access…</dd>
+     <dt>Photos and videos</dt><dd>Choose the item you want to share from Gallery.</dd>
+     <dt>SMS</dt><dd>Enter your verification code when signing in.</dd>
+     <dt>Notifications</dt><dd>VYBE activity is available inside the app.</dd>
+    </dl>
+    <button id="allowCamera" class="primary" type="button">Allow camera and microphone</button>
+   </dialog>
    <div id="captureRatios" class="captureRatios" role="group" aria-label="Camera frame">
     <button type="button" data-ratio="portrait" aria-pressed="true">9:16</button>
     <button type="button" data-ratio="square" aria-pressed="false">1:1</button>
@@ -169,7 +179,7 @@
 <div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.10"></script>
+<script type="module" src="app.js?v=14.11"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

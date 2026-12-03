@@ -11,3 +11,14 @@
 #queue .releaseFile label { margin: 0; font-size: 13px; }
 #queue .releaseFile small { align-self: center; overflow-wrap: anywhere; }
 #uploadStatus:empty, #creditStatus:empty { display: none; }
+.releaseActions [aria-pressed="true"] { background: var(--aqua); color: #132821; }
+#folderImport { margin-top: 12px; }
+#folderStatus:empty { display: none; }
+#folderIssues { padding-left: 20px; }
+#folderIssues li { overflow-wrap: anywhere; }
+#queue .folderReleaseFile { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; align-items: center; }
+.folderReleaseFile .folderSongInfo { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+@media(max-width:560px) {
+  #queue .folderReleaseFile { grid-template-columns: minmax(0,1fr) auto; }
+  .folderReleaseFile .folderSongInfo { grid-column:1/-1; }
+}

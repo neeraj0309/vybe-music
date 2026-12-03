@@ -58,7 +58,8 @@ oninput="renderSearch()">
 <h1 class="musicHeading">Catalogue</h1>
 
 <div class="filters">
-<select id="genreFilter" onchange="renderCatalogue()"></select>
+<select id="genreFilter" aria-label="Genre" onchange="renderCatalogue()"></select>
+<select id="languageFilter" aria-label="Language" onchange="renderCatalogue()"></select>
 <select id="artistFilter" onchange="renderCatalogue()"></select>
 </div>
 <div class="filters">
@@ -225,6 +226,6 @@ onclick="switchAuth()">Create an account</button>
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14.9"></script>
+<script src="music.js?v=14.11"></script>
 </body>
 </html>

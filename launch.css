@@ -567,3 +567,17 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .reelMusicCredit[open] { width: fit-content; padding: 5px 8px; background: #102023e6; border-radius: 8px; }
 #cards .reelMusicCredit p, .reelMusicCredit p { font-size: inherit; margin: 3px 0; }
 .reelMusicCredit a { color: var(--aqua); display: inline-block; margin-right: 9px; }
+#reelCamera[data-ratio="portrait"] #cameraView { object-fit: cover; }
+.deviceAccess {
+  width: min(calc(100% - 24px), 420px);
+  padding: 16px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.deviceAccess::backdrop { background: #071112bc; }
+.deviceAccessHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deviceAccessHead h2 { margin: 0; }
+.deviceAccess dt { font-weight: 700; }
+.deviceAccess dd { margin: 0 0 10px; color: var(--muted); font-size: 14px; }

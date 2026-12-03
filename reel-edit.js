@@ -72,7 +72,7 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
       for (const option of get(group).querySelectorAll('[data-ratio]'))
         option.setAttribute('aria-pressed',String(option.dataset.ratio===ratio));
     }
-    camera.setFrame(ratios[ratio]);
+    camera.setFrame(ratios[ratio],ratio);
     updateFrame();
   }
   for (const group of ['frameRatios','captureRatios']) get(group).onclick = event => {

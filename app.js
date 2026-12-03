@@ -1,7 +1,7 @@
 import {icon,setIcon} from './icons.js?v=14.4';
 import {mountSocial} from './social.js?v=14.4';
-import {mountReelCamera} from './reel-camera.js?v=14.10';
-import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.10';
+import {mountReelCamera} from './reel-camera.js?v=14.11';
+import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.11';
 import {recordMetric} from './metrics.js?v=14';
 import {mountCircle} from './circle.js?v=14.6';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
@@ -158,7 +158,7 @@ $('account').onclick=()=>{
 $('feedSignIn').onclick=()=>$('account').click();
 $('createFromFeed').onclick=()=>switchTab('create');
 $('exitCapture').onclick=()=>switchTab(beforeCreate);
-$('reelCamera').addEventListener('keydown',event=>{if(event.key==='Escape')switchTab(beforeCreate)});
+$('reelCamera').addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('deviceAccess').open)switchTab(beforeCreate)});
 function clearCards(){
  for(const v of $('cards').querySelectorAll('video')){
   v.pause();observer.unobserve(v);preloadObserver.unobserve(v);attached.delete(v);

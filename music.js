@@ -44,10 +44,18 @@ let mixIndexes=[],mixQueue=[],mixRequest=0;
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
 async function loadCloudCatalogue(){
- const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,audio_path,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
+ const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,language,cover_url,audio_path,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
  if(error)throw error;
+ const tracks=data||[], artwork=new Map();
+ const covers=[...new Set(tracks.map(track=>track.cover_url).filter(Boolean))];
+ if(covers.length){
+  try{
+   const response=await db.storage.from('vybe-covers').createSignedUrls(covers,3600);
+   for(const cover of response.data||[]){if(cover.signedUrl)artwork.set(cover.path,cover.signedUrl)}
+  }catch{}
+ }
  songs.length=0;
- for(const t of data||[])songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:t.public_licence||'Streaming only; reuse not granted',credit:t.public_credit||t.vybe_artists?.name||'',licenceUrl:t.public_licence_url,sourceUrl:t.public_source_url,hasCredits:Boolean(t.public_credit),reuse:false});
+ for(const t of tracks)songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',language:t.language||'',artwork:artwork.get(t.cover_url),emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:t.public_licence||'Streaming only; reuse not granted',credit:t.public_credit||t.vybe_artists?.name||'',licenceUrl:t.public_licence_url,sourceUrl:t.public_source_url,hasCredits:Boolean(t.public_credit),reuse:false});
  initFilters();
 }
 
@@ -456,7 +464,7 @@ function renderSearch(){
  if(!q){$('results').replaceChildren();return}
  const matches=songs.map((s,i)=>({s,i}))
  .filter(x=>[
-  x.s.title,x.s.artist,x.s.album,x.s.genre,x.s.mood
+  x.s.title,x.s.artist,x.s.album,x.s.genre,x.s.mood,x.s.language
  ].join(' ').toLowerCase().includes(q));
  $('results').innerHTML=matches.length?
  matches.map(x=>trackRow(x.s,x.i)).join(''):
@@ -483,7 +491,7 @@ function showTab(id,btn){
 }
 
 function filterMood(m){
- ['genreFilter','artistFilter','albumFilter','rightsFilter']
+ ['genreFilter','languageFilter','artistFilter','albumFilter','rightsFilter']
  .forEach(id=>$(id).value='All');
  showTab('discover');
  const matches=songs.map((s,i)=>({s,i}))
@@ -504,18 +512,20 @@ function fillFilter(id,values,label){
 
 function initFilters(){
  fillFilter('genreFilter',songs.map(s=>s.genre),'genres');
+ fillFilter('languageFilter',songs.map(s=>s.language).filter(Boolean),'languages');
  fillFilter('artistFilter',songs.map(s=>s.artist),'artists');
  fillFilter('albumFilter',songs.map(s=>s.album),'albums');
 }
 
 function renderCatalogue(){
- const g=$('genreFilter').value;
+ const g=$('genreFilter').value, lang=$('languageFilter').value;
  const a=$('artistFilter').value;
  const al=$('albumFilter').value;
  const r=$('rightsFilter').value;
  const matches=songs.map((s,i)=>({s,i}))
  .filter(x=>
  (g==='All'||x.s.genre===g)&&
+ (lang==='All'||x.s.language===lang)&&
  (a==='All'||x.s.artist===a)&&
  (al==='All'||x.s.album===al)&&
  (r==='All'||x.s.rights===r));
@@ -547,13 +557,13 @@ function renderCatalogue(){
 }
 
 function browseArtist(i){
- ['genreFilter','albumFilter','rightsFilter']
+ ['genreFilter','languageFilter','albumFilter','rightsFilter']
  .forEach(id=>$(id).value='All');
  $('artistFilter').value=songs[i].artist;
  renderCatalogue();window.scrollTo(0,0);
 }
 function browseAlbum(i){
- ['genreFilter','artistFilter','rightsFilter']
+ ['genreFilter','languageFilter','artistFilter','rightsFilter']
  .forEach(id=>$(id).value='All');
  $('albumFilter').value=songs[i].album;
  renderCatalogue();window.scrollTo(0,0);

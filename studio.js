@@ -179,7 +179,70 @@ $('publish').onclick=action(async rows=>{const ready=rows.filter(t=>t.audio_path
 $('unpublish').onclick=action(async rows=>{check(await db.from('vybe_tracks').update({is_published:false}).in('id',rows.map(t=>t.id)));msg('Selected tracks unpublished. Previously issued playback URLs may remain valid until expiry.')});
 $('verify').onclick=action(async rows=>{if(rows.some(t=>t.is_published||t.vybe_music_rights.length!==1))throw Error('Verify only private drafts with exactly one reviewed rights record.');if(!confirm('I have reviewed actual ownership or written licence evidence for EVERY selected track and confirm the recorded rights, territory and dates are accurate.'))return;check(await db.from('vybe_music_rights').update({verified:true}).in('id',rows.map(t=>t.vybe_music_rights[0].id)));msg('Selected rights records marked verified by administrator. This does not publish tracks.')});
 $('auth').onsubmit=run(async()=>{check(await db.auth.signInWithPassword({email:$('email').value,password:$('password').value}));$('password').value='';await gate()});$('logout').onclick=run(async()=>{check(await db.auth.signOut());await gate()});$('refresh').onclick=run(list);
-let queue=[], busy=false;
+let queue=[], busy=false, mode='folder', folderLoading=false;
+const queues={folder:[],manual:[]};
+function folderModule(){return import('./studio-folder.js?v=14.11')}
+function switchUploadMode(next){
+ if(busy||folderLoading||next===mode)return;
+ queues[mode]=queue;
+ mode=next;queue=queues[mode];
+ const manual=mode==='manual';
+ $('folderImport').hidden=manual;
+ $('dropSongs').hidden=!manual;
+ for(const id of ['manualRelease','manualRights']){
+  $(id).hidden=$(id).disabled=!manual;
+ }
+ $('folderMode').setAttribute('aria-pressed',String(!manual));
+ $('manualMode').setAttribute('aria-pressed',String(manual));
+ for(const name of ['storageConfirmed','reviewed','lyricsConfirmed'])$('upload').elements[name].checked=false;
+ uploadStatus('');
+ render();
+}
+$('folderMode').onclick=()=>switchUploadMode('folder');
+$('manualMode').onclick=()=>switchUploadMode('manual');
+$('downloadManifest').onclick=run(async()=>{
+ const {template}=await folderModule();
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([template],{type:'text/csv;charset=utf-8'}));
+ link.download='tracks.csv';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+});
+$('releaseFolder').onchange=async event=>{
+ const files=[...event.target.files];
+ event.target.value='';
+ if(!files.length||busy||folderLoading)return;
+ if(queue.some(entry=>entry.release&&!entry.done)){
+  $('folderStatus').textContent='Finish confirming the previous release before choosing another folder.';
+  return;
+ }
+ folderLoading=true;
+ queue=[];
+ render();
+ for(const name of ['storageConfirmed','reviewed','lyricsConfirmed'])$('upload').elements[name].checked=false;
+ $('folderStatus').textContent='Reading tracks.csv…';
+ $('folderIssues').replaceChildren();
+ $('folderIssues').hidden=true;
+ try{
+  const {readFolderManifest}=await folderModule();
+  const {entries,issues,unlisted}=await readFolderManifest(files,mime);
+  if(issues.length){
+   for(const issue of issues){
+    const item=document.createElement('li');
+    item.textContent=issue;$('folderIssues').append(item);
+   }
+   $('folderIssues').hidden=false;
+   $('folderStatus').textContent='Correct tracks.csv and choose the folder again.';
+  }else{
+   queue=entries;
+   const categories=new Set(entries.map(entry=>[entry.manifest.details.language,entry.manifest.details.genre].filter(Boolean).join(' / ')));
+   $('folderStatus').textContent=entries.length+' songs ready across '+categories.size+' language and genre groups.'+
+      (unlisted?' '+unlisted+' audio files outside tracks.csv will be skipped.':'');
+  }
+ }catch(err){$('folderStatus').textContent=err.message}
+ finally{folderLoading=false;render()}
+};
+
 const standardLinks={
  'cc by 4.0':'https://creativecommons.org/licenses/by/4.0/',
  'cc0 1.0':'https://creativecommons.org/publicdomain/zero/1.0/'
@@ -191,7 +254,7 @@ function uploadStatus(message){
  $('uploadStatus').textContent=message;
 }
 function addFiles(files){
- if(busy)return;
+ if(busy||mode!=='manual')return;
  let skipped=0;
  for(const file of files){
   if(!mime(file)||!file.size||file.size>50*1048576){skipped++;continue}
@@ -215,6 +278,7 @@ function queueInput(entry,key,labelText,placeholder){
 function render(){
  $('queue').replaceChildren();
  $('count').textContent=queue.length+' songs selected';
+ $('folderLyricsPermission').hidden=mode!=='folder'||!queue.some(entry=>entry.manifest?.lyrics);
  for(const entry of queue){
   const row=document.createElement('article'), status=document.createElement('small'), remove=document.createElement('button');
   row.className='releaseFile';
@@ -223,7 +287,17 @@ function render(){
   remove.textContent='Remove';
   remove.disabled=busy||Boolean(entry.release&&!entry.done);
   remove.onclick=()=>{queue=queue.filter(item=>item!==entry);render()};
-  row.append(status,queueInput(entry,'title','Song title','Song title'),
+  if(entry.manifest){
+   row.classList.add('folderReleaseFile');
+   const info=document.createElement('div'), name=document.createElement('strong'), meta=document.createElement('small');
+   info.className='folderSongInfo';
+   name.textContent=entry.title+' — '+entry.artist;
+   const {language,genre,mood}=entry.manifest.details;
+   meta.textContent=[language,genre,mood,entry.manifest.cover?'Cover':'',entry.manifest.lyrics?'Lyrics':'',entry.path].filter(Boolean).join(' · ');
+   status.textContent=entry.state;
+   info.append(name,meta);
+   row.append(info,status,remove);
+  }else row.append(status,queueInput(entry,'title','Song title','Song title'),
    queueInput(entry,'artist','Artist override','Use default artist'),
    queueInput(entry,'source','Original track link','https://'),remove);
   $('queue').append(row);
@@ -284,24 +358,36 @@ creditForm.onsubmit=async event=>{
  finally{$('saveCredit').disabled=false}
 };
 
-function releaseSettings(data, publishing){
- const read=name=>data.get(name).trim();
- const cover=data.get('cover');
- const rights={
-  rights_holder:read('holder'),licence_reference:read('reference'),territory:read('territory'),
-  valid_from:read('start')||null,valid_until:read('end')||null,
+function releaseSettings(data, entry, publishing){
+ const field=name=>String(data.get(name)||'').trim();
+ const imported=entry.manifest;
+ const read=name=>imported?imported.details[name]||'':field(name);
+ const cover=imported?imported.cover:data.get('cover');
+ const rights=imported?.rights||{
+  rights_holder:field('holder'),licence_reference:field('reference'),territory:field('territory'),
+  valid_from:field('start')||null,valid_until:field('end')||null,
   streaming_allowed:data.has('stream'),reels_allowed:data.has('reels'),commercial_allowed:data.has('commercial')
  };
  if(!rights.rights_holder||!rights.licence_reference||!rights.territory)throw Error('Complete the rights holder, licence evidence and territory.');
- if(cover.size&&(cover.size>5*1048576||!['image/jpeg','image/png','image/webp'].includes(cover.type)))throw Error('Choose a JPG, PNG or WebP cover up to 5 MB.');
+ if(cover?.size&&(cover.size>5*1048576||!['image/jpeg','image/png','image/webp'].includes(cover.type)))throw Error('Choose a JPG, PNG or WebP cover up to 5 MB.');
  if(rights.valid_from&&rights.valid_until&&rights.valid_from>rights.valid_until)throw Error('The licence expiry must be on or after its start.');
  if(publishing&&!data.has('reviewed'))throw Error('Confirm you reviewed the publishing rights for the batch.');
  if(publishing&&!eligible({...rights,verified:true}))throw Error('Publishing needs current Worldwide rights with on-demand streaming and commercial use checked.');
- return {read,cover,rights};
+ const title=entry.title.trim(), name=entry.artist.trim()||field('artist');
+ if(!title||!name)throw Error('Complete each song title and artist.');
+ const credit=publicCredit({
+  name:title+' by '+name,licence:read('licence'),licenceUrl:read('licenceUrl'),source:entry.source
+ },publishing);
+ let lyrics=null;
+ if(imported?.lyrics){
+  if(!data.has('lyricsConfirmed'))throw Error('Confirm permission to display the lyrics included in this folder.');
+  lyrics={...imported.lyrics,source_url:webLink(imported.lyrics.source_url)};
+ }
+ return {read,cover,rights,title,name,credit,lyrics};
 }
 
-async function releaseMedia(entry, settings, metadata, artistCache, albumCache, publishing){
- const {read,cover,rights}=settings, {name,title,credit}=metadata;
+async function releaseMedia(entry, settings, artistCache, albumCache, publishing){
+ const {read,cover,rights,name,title,credit}=settings;
  if(!artistCache.has(name)){
   const found=check(await db.from('vybe_artists').select('id').eq('name',name).limit(1));
   artistCache.set(name,found[0]||check(await db.from('vybe_artists').insert({name}).select('id').single()));
@@ -315,7 +401,7 @@ async function releaseMedia(entry, settings, metadata, artistCache, albumCache, 
   }
   album=albumCache.get(key);
  }
- const id=crypto.randomUUID(), audioPath=id+'/audio', coverPath=cover.size?id+'/cover':null;
+ const id=crypto.randomUUID(), audioPath=id+'/audio', coverPath=cover?.size?id+'/cover':null;
  const track={
   id,title,artist_id:artist.id,album_id:album?.id||null,genre:read('genre'),language:read('language'),mood:read('mood'),
   audio_path:audioPath,cover_url:coverPath,...credit
@@ -332,51 +418,65 @@ async function releaseMedia(entry, settings, metadata, artistCache, albumCache, 
  return {p_track:track,p_rights:rights,p_publish:publishing};
 }
 
+const catalogueKey=(title,artist)=>JSON.stringify([title,artist].map(value=>String(value||'').trim().normalize('NFC').toLowerCase()));
+
 $('upload').onsubmit=async event=>{
  event.preventDefault();
- if(!admin||busy||managing)return;
+ if(!admin||busy||managing||folderLoading)return;
  const form=event.currentTarget, publishing=event.submitter?.value==='publish';
  const pending=queue.filter(entry=>!entry.done);
  if(!pending.length){uploadStatus('Select songs first.');return}
- const controls=[...form.elements,$('logout')];
+ const controls=[...form.elements,$('logout')].map(el=>[el,el.disabled]);
+ const data=new FormData(form), prepared=new Map();
  try{
-  const fresh=pending.filter(entry=>!entry.release);
-  let settings, metadata;
-  if(fresh.length){
-   settings=releaseSettings(new FormData(form),publishing);
-   metadata=new Map(fresh.map(entry=>{
-    const title=entry.title.trim(), name=entry.artist.trim()||settings.read('artist');
-    if(!title||!name)throw Error('Complete each song title and artist.');
-    const credit=publicCredit({
-     name:title+' by '+name,licence:settings.read('licence'),licenceUrl:settings.read('licenceUrl'),source:entry.source
-    },publishing);
-    return [entry,{name,title,credit}];
-   }));
+  for(const entry of pending){
+   if(entry.release)continue;
+   try{prepared.set(entry,releaseSettings(data,entry,publishing))}
+   catch(err){throw Error(entry.title+' — '+err.message)}
   }
   busy=true;
-  controls.forEach(el=>el.disabled=true);
+  controls.forEach(([el])=>el.disabled=true);
+  if(mode==='folder'&&prepared.size)await list();
+  const known=new Set(catalogue.map(row=>catalogueKey(row.title,row.vybe_artists?.name)));
   const artists=new Map(), albums=new Map();
-  let published=0,drafts=0,failed=0;
+  let published=0,drafts=0,failed=0,skipped=0;
   for(const entry of pending){
+   const settings=prepared.get(entry);
+   const key=settings?catalogueKey(settings.title,settings.name):null;
+   if(entry.manifest&&key&&known.has(key)){
+    entry.done=true;entry.state='Already in Catalogue';skipped++;render();continue;
+   }
    try{
     entry.state=entry.release?'Confirming release':'Uploading';
     render();
     uploadStatus(entry.state+' · '+entry.title);
-    entry.release||=await releaseMedia(entry,settings,metadata.get(entry),artists,albums,publishing);
-    const released=check(await db.rpc('vybe_studio_save_track_v149',entry.release));
+    if(!entry.release){
+     entry.release=await releaseMedia(entry,settings,artists,albums,publishing);
+     entry.pendingLyrics=settings.lyrics;
+    }
+    entry.saved??=check(await db.rpc('vybe_studio_save_track_v149',entry.release));
+    if(key)known.add(key);
+    if(entry.pendingLyrics){
+     check(await db.from('vybe_track_lyrics').upsert({
+      track_id:entry.release.p_track.id,...entry.pendingLyrics
+     },{onConflict:'track_id'}));
+     entry.pendingLyrics=null;
+    }
     entry.done=true;
-    entry.state=released?'Published':'Draft saved';
-    if(released)published++;else drafts++;
+    entry.state=entry.saved?'Published':'Draft saved';
+    if(entry.saved)published++;else drafts++;
    }catch(err){
     failed++;
-    entry.state=err.message+(entry.release?' · Retry to confirm the same release.':'');
+    const state=entry.saved===true?'Published, lyrics pending. ':entry.saved===false?'Draft saved, lyrics pending. ':'';
+    entry.state=state+err.message+(entry.release?' · Retry to finish the same release.':'');
    }
    render();
   }
-  uploadStatus(published+' published · '+drafts+' drafts saved · '+failed+' need attention.');
+  uploadStatus(published+' published · '+drafts+' drafts saved · '+failed+' need attention.'+(skipped?' '+skipped+' already in Catalogue.':''));
   await list();
  }catch(err){uploadStatus(err.message)}
- finally{busy=false;controls.forEach(el=>el.disabled=false);render()}
+ finally{busy=false;controls.forEach(([el,wasDisabled])=>el.disabled=wasDisabled);render()}
 };
+render();
 $('loadReports').onclick=run(async()=>{if(!admin)return;const rows=check(await db.from('vybe_social_reports').select('id,reporter,subject,reason,created_at').order('created_at',{ascending:false}).limit(100));if(!admin)return;$('reports').replaceChildren();$('reportStatus').textContent=rows.length+' reports (latest 100)';for(const r of rows){const a=document.createElement('article');for(const t of [new Date(r.created_at).toLocaleString(),'Reported user: '+r.subject,'Reporter: '+r.reporter,r.reason]){const p=document.createElement('p');p.textContent=t;a.append(p)}$('reports').append(a)}});
 (async()=>{try{db=window.supabase.createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');await gate()}catch(e){msg(e.message||'Connection failed. Reload and try again.')}})();

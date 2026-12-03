@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VYBE Admin Studio</title><link rel="stylesheet" href="premium.css?v=14"><link rel="stylesheet" href="launch.css?v=14.4">
 <link rel="stylesheet" href="lyrics.css?v=14.8">
-<link rel="stylesheet" href="studio-release.css?v=14.9"><body class="admin"><main><header class="adminHero"><h1>VYBE Studio</h1><div class="adminActions"><a href="index.html">Open VYBE</a><button id="logout" hidden>Sign out</button></div></header>
+<link rel="stylesheet" href="studio-release.css?v=14.11"><body class="admin"><main><header class="adminHero"><h1>VYBE Studio</h1><div class="adminActions"><a href="index.html">Open VYBE</a><button id="logout" hidden>Sign out</button></div></header>
 <nav id="adminTabs" class="adminTabs" aria-label="Studio sections" hidden>
 <button type="button" data-panel="overview" aria-pressed="true">Overview</button><button type="button" data-panel="studio" aria-pressed="false">Upload music</button><button type="button" data-panel="library" aria-pressed="false">Catalogue</button><button type="button" data-panel="moderation" aria-pressed="false">Moderation</button>
 </nav><p id="status" role="status">Connecting…</p><section id="login" hidden><h2>Studio sign in</h2><p>Sign in with your VYBE administrator account.</p><form id="auth"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form></section><section id="overview" hidden>
@@ -12,12 +12,22 @@
 </section>
 <section id="studio" hidden>
 <h2>Release music</h2>
-<p>Add songs that share the same rights agreement.</p>
 <form id="upload">
-  <div id="dropSongs"><label>Drop audio files here or select songs<input id="files" type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple></label><label>Or select a folder<input id="folder" type="file" webkitdirectory multiple></label></div>
+  <div class="releaseActions" role="group" aria-label="Upload method">
+    <button id="folderMode" type="button" aria-pressed="true">Import release folder</button>
+    <button id="manualMode" type="button" aria-pressed="false">Add files manually</button>
+  </div>
+  <div id="folderImport">
+    <p>Choose a folder containing your songs and <code>tracks.csv</code>. Studio reads the details before uploading anything.</p>
+    <label for="releaseFolder">Choose release folder</label><input id="releaseFolder" type="file" webkitdirectory multiple>
+    <button id="downloadManifest" type="button">Download tracks.csv template</button>
+    <p id="folderStatus" role="status"></p>
+    <ul id="folderIssues" hidden></ul>
+  </div>
+  <div id="dropSongs" hidden><label>Drop audio files here or select songs<input id="files" type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple></label><label>Or select a folder<input id="folder" type="file" webkitdirectory multiple></label></div>
   <p id="count" class="queueNotice" role="status"></p>
   <div id="queue"></div>
-  <fieldset class="releaseGroup">
+  <fieldset id="manualRelease" class="releaseGroup" hidden disabled>
     <legend>Release details</legend>
     <div class="batchFields">
       <label>Default artist<input name="artist" required maxlength="200"></label>
@@ -28,7 +38,7 @@
       <label>Cover image (optional)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
     </div>
   </fieldset>
-  <fieldset class="releaseGroup">
+  <fieldset id="manualRights" class="releaseGroup" hidden disabled>
     <legend>Rights and public credits</legend>
     <div class="batchFields">
       <label>Rights holder<input name="holder" required></label>
@@ -42,7 +52,11 @@
     <label><input type="checkbox" name="stream"> Agreement permits on-demand streaming</label>
     <label><input type="checkbox" name="reels"> Agreement permits use in reels</label>
     <label><input type="checkbox" name="commercial"> Agreement permits commercial use</label>
-    <label><input type="checkbox" required> I have permission to upload and store these recordings.</label>
+  </fieldset>
+  <fieldset class="releaseGroup">
+    <legend>Confirm release</legend>
+    <label><input type="checkbox" name="storageConfirmed" required> I have permission to upload and store these recordings.</label>
+    <label id="folderLyricsPermission" hidden><input type="checkbox" name="lyricsConfirmed"> I have permission to display the lyrics included in this folder.</label>
     <label><input type="checkbox" name="reviewed"> I checked the licence evidence and confirm the publishing rights for every song in this batch.</label>
   </fieldset>
   <datalist id="studioLicences"><option>CC BY 4.0</option><option>CC0 1.0</option><option>Used with permission</option></datalist>
@@ -84,4 +98,4 @@
   <p id="creditStatus" role="status"></p>
 </form>
 </dialog>
-</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.10"></script></html>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="studio.js?v=14.11"></script></html>
