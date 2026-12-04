@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.13">
+<link rel="stylesheet" href="launch.css?v=14.14">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -162,7 +162,7 @@
 <section id="circle" hidden><h1 id="circleHeading">Chats</h1>
 <div class="row"><button id="signCircle">Account</button><button id="socialProfile">Your profile</button></div>
 
-<div class="box" id="join" hidden><label for="alias">Pick a nickname</label><input id="alias" maxlength="24" placeholder="lowercase letters, numbers or underscores"><button id="joinBtn" class="primary">Join Circle on this device</button><p>Keep this browser’s data. Your message key is saved here.</p></div>
+<div class="box" id="join" hidden><button id="joinBtn" class="primary" type="button">Set up Chats on this device</button><p>Chats use your VYBE username. Your message key is saved in this browser.</p></div>
 <div id="socialPanel" hidden><div class="box" id="statusPanel"><div id="stories"></div><p id="emptyStatus" hidden>Use the status icon on a reel to share it with connections for 24 hours.</p>
 <dialog id="statusViewer" class="socialDialog" aria-labelledby="statusViewerTitle">
  <div class="dialogHead"><h2 id="statusViewerTitle">Status</h2><button id="closeStatusViewer" class="iconButton" type="button" aria-label="Close status"></button></div>
@@ -172,14 +172,28 @@
  <div id="statusMusicCredit"></div>
 </dialog>
 </div>
-<div class="box" id="friendsPanel"><h2>Connections</h2><div id="contacts"></div>
+<div class="box" id="friendsPanel">
+<div class="chatListHead"><h2>Messages</h2><button id="newContact" class="primary" type="button">New chat</button></div>
+<label class="chatSearch"><span>Find a conversation</span><input id="chatSearch" type="search" placeholder="Search chats" autocomplete="off"></label>
+<div id="contacts"></div><p id="chatEmpty" hidden>Start a conversation with New chat.</p>
+<dialog id="phoneContact" class="socialDialog" aria-labelledby="phoneContactTitle">
+<div class="dialogHead"><h2 id="phoneContactTitle">New chat</h2><button id="closePhoneContact" type="button">Close</button></div>
+<form id="contactForm">
+ <label for="contactPhone">Contact number with country code</label>
+ <input id="contactPhone" type="tel" autocomplete="off" placeholder="+91 98765 43210" required>
+ <div class="row"><button type="button" id="pickContact" hidden>Choose contact</button><button id="invitePhone" class="primary" type="submit">Send chat request</button></div>
+</form>
+<button type="button" id="shareInvite" hidden>Share VYBE invite</button>
+<p id="contactStatus" role="status"></p>
+<label class="findByPhone"><input type="checkbox" id="discoverablePhone" disabled> Let other VYBE users find my verified number</label>
+</dialog>
 <details class="inviteOptions"><summary>Add a connection</summary>
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><div class="row"><button id="inviteBtn">Send request</button><button id="showCode">My code</button><button id="rotateCode">Replace code</button></div><input id="code" readonly hidden aria-label="My invite code">
 </details></div>
-<div class="box" id="thread" hidden><h2 id="who"></h2><div id="history"></div><label for="draft">Message</label><textarea id="draft" maxlength="1800"></textarea><button id="sendMsg" class="primary">Send</button></div><small id="deviceHint"></small></div></section>
+<div class="box" id="thread" hidden><div class="chatThreadHead"><button id="backToChats" type="button">Back</button><h2 id="who"></h2></div><div id="history" role="log" aria-label="Chat messages"></div><div class="chatComposer"><textarea id="draft" maxlength="1800" rows="1" aria-label="Message" placeholder="Message"></textarea><button id="sendMsg" class="primary" type="button">Send</button></div></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.13"></script>
+<script type="module" src="app.js?v=14.14"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

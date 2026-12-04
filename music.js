@@ -38,7 +38,7 @@ function authFeedback(message,success=false){
 
 const songs=[];
 let unavailable={likes:[],recent:[],playlists:Object.create(null)};
-let playbackRequest=0;
+
 let lyricsRequest=0, lyricsTrack=null, lyricLines=[], activeLyric=-1;
 let mixIndexes=[],mixQueue=[],mixRequest=0;
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
@@ -47,16 +47,19 @@ async function loadCloudCatalogue(){
  const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,language,cover_url,audio_path,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
  if(error)throw error;
  const tracks=data||[], artwork=new Map();
- const covers=[...new Set(tracks.map(track=>track.cover_url).filter(Boolean))];
- if(covers.length){
-  try{
-   const response=await db.storage.from('vybe-covers').createSignedUrls(covers,3600);
-   for(const cover of response.data||[]){if(cover.signedUrl)artwork.set(cover.path,cover.signedUrl)}
-  }catch{}
- }
  songs.length=0;
- for(const t of tracks)songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',language:t.language||'',artwork:artwork.get(t.cover_url),emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:t.public_licence||'Streaming only; reuse not granted',credit:t.public_credit||t.vybe_artists?.name||'',licenceUrl:t.public_licence_url,sourceUrl:t.public_source_url,hasCredits:Boolean(t.public_credit),reuse:false});
- initFilters();
+ for(const t of tracks)songs.push({id:t.id,title:t.title,artist:t.vybe_artists?.name||'Unknown artist',album:t.vybe_albums?.title||'Singles',genre:t.genre||'Other',mood:t.mood||'',language:t.language||'',coverPath:t.cover_url,emoji:'♫',path:t.audio_path,rights:'Verified for streaming',licence:t.public_licence||'Streaming only; reuse not granted',credit:t.public_credit||t.vybe_artists?.name||'',licenceUrl:t.public_licence_url,sourceUrl:t.public_source_url,hasCredits:Boolean(t.public_credit),reuse:false});
+ initFilters();render();
+ const items=songs.slice();
+ const covers=[...new Set(items.map(track=>track.coverPath).filter(Boolean))];
+ if(!covers.length)return;
+ void db.storage.from('vybe-covers').createSignedUrls(covers,3600).then(response=>{
+  if(!items.length||songs[0]!==items[0])return;
+  for(const cover of response.data||[]){if(cover.signedUrl)artwork.set(cover.path,cover.signedUrl)}
+  for(const track of items)track.artwork=artwork.get(track.coverPath);
+  render();
+  if(started)updateMediaMetadata();
+ }).catch(()=>{});
 }
 
 const restoreIds=v=>v.map(id=>songs.findIndex(s=>s.id===id)).filter(valid);
@@ -238,65 +241,181 @@ function syncPlayer(){
  updateButton();
 }
 
-async function playSong(i,fromMix=false){
- if(!fromMix)mixQueue=[];
- if(!valid(i))return;
- const request=++playbackRequest, track=songs[i];
- playbackFeedback('');
- let url=track.url;
- if(track.path){
-  if(!user)return openAuth('signin');
-  const {data,error}=await db.storage.from('vybe-music').createSignedUrl(track.path,300);
-  if(request!==playbackRequest)return;
-  if(error||!data?.signedUrl)return playbackFeedback('Track unavailable.');
-  url=data.signedUrl;
+const streamLinks=new Map(), signing=new Map();
+let streamEpoch=0, playback=null, planned=null;
+
+function readyStream(track){
+ const link=streamLinks.get(track.path);
+ return track.url||((link&&link.until>Date.now()+15000)?link.url:null);
+}
+function streamUrl(track, fresh=false){
+ if(!fresh){
+  const cached=readyStream(track);
+  if(cached)return Promise.resolve(cached);
+  if(signing.has(track.path))return signing.get(track.path);
  }
- if(request!==playbackRequest)return;
- current=i;started=true;
- audio.src=url;
- $('lyricsProgress').value=$('progress').value=0;
- $('miniFill').style.width='0%';
- $('lyricsElapsed').textContent=$('elapsed').textContent='0:00';
- $('lyricsDuration').textContent=$('duration').textContent='0:00';
- syncPlayer();
- try{
-  await audio.play();
- }catch{
-  if(request===playbackRequest){updateButton();playbackFeedback('This track couldn’t play. Try another track.');}
-  return;
- }
- if(request!==playbackRequest)return;
- void metrics.then(module=>module?.recordMetric(db,'play',track.id));
- recent=[i,...recent.filter(x=>x!==i)].slice(0,8);
- save();
- renderRecent();
+ const epoch=streamEpoch, until=Date.now()+15*60*1000;
+ const pending=db.storage.from('vybe-music').createSignedUrl(track.path,900).then(({data,error})=>{
+  if(error||!data?.signedUrl)throw Error('Track couldn’t load.');
+  if(epoch===streamEpoch)streamLinks.set(track.path,{url:data.signedUrl,until});
+  return data.signedUrl;
+ }).finally(()=>{if(signing.get(track.path)===pending)signing.delete(track.path)});
+ signing.set(track.path,pending);
+ return pending;
 }
 
+function nextIndex(automatic){
+ if(!songs.length)return null;
+ if(automatic&&repeat===2)return current;
+ if(mixQueue.length){
+  const i=mixQueue.indexOf(current)+1;
+  return mixQueue[i]??(repeat===1?mixQueue[0]:null);
+ }
+ if(shuffle&&songs.length>1){
+  if(planned?.current===current&&valid(planned.next))return planned.next;
+  const n=Math.floor(Math.random()*(songs.length-1));
+  planned={current,next:n>=current?n+1:n};
+  return planned.next;
+ }
+ return current+1<songs.length?current+1:(!automatic||repeat===1?0:null);
+}
+function prepareNext(){
+ const next=nextIndex(true), track=songs[next];
+ if(!user||!track?.path||readyStream(track))return;
+ void streamUrl(track).catch(()=>{});
+}
+function automaticCandidates(){
+ const next=nextIndex(true);
+ if(next===null)return [];
+ if(repeat===2||songs.length===1)return [next];
+ if(mixQueue.length){
+  const start=mixQueue.indexOf(next);
+  return repeat===1?[...mixQueue.slice(start),...mixQueue.slice(0,start)]:mixQueue.slice(start);
+ }
+ if(shuffle)return [next,...songs.map((_,i)=>i).filter(i=>i!==next&&i!==current)];
+ return songs.map((_,i)=>i).filter(i=>i>=next&&i!==current).concat(
+  repeat===1?songs.map((_,i)=>i).filter(i=>i<next&&i!==current):[]
+ );
+}
+function setStream(index,url,position){
+ current=index;started=true;planned=null;
+ audio.src=url;
+ if(position>0)audio.currentTime=position;
+ $('lyricsProgress').value=$('progress').value=0;
+ $('miniFill').style.width='0%';
+ $('lyricsElapsed').textContent=$('elapsed').textContent=formatTime(position);
+ $('lyricsDuration').textContent=$('duration').textContent='0:00';
+ syncPlayer();
+ updateMediaMetadata();
+}
+async function startStream(state,index,position=0){
+ const track=songs[index];
+ state.loading=true;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const url=(attempt===0&&readyStream(track))||await streamUrl(track,attempt>0);
+   if(playback!==state||!state.wanted)return false;
+   setStream(index,url,position);
+   const playing=audio.play();
+   prepareNext();
+   await playing;
+   if(playback!==state||!state.wanted)return false;
+   playbackFeedback('');
+   return true;
+  }catch(err){
+   if(playback!==state||!state.wanted)return false;
+   if(err?.name==='NotAllowedError'){
+    state.wanted=false;
+    playbackFeedback('Tap Play to continue.');
+    return false;
+   }
+   if(!track.path)break;
+  }
+ }
+ return false;
+}
+async function playSong(i,fromMix=false,candidates=[i]){
+ if(!fromMix)mixQueue=[];
+ if(!valid(i))return;
+ if(songs[i].path&&!user)return openAuth('signin');
+ const state={wanted:true,loading:false,recovered:false};
+ playback=state;
+ playbackFeedback('');
+ for(const candidate of [...new Set(candidates)]){
+  if(!valid(candidate)||playback!==state||!state.wanted)break;
+  if(await startStream(state,candidate)){
+   if(playback!==state)return;
+   state.loading=false;
+   const track=songs[candidate];
+   void metrics.then(module=>module?.recordMetric(db,'play',track.id));
+   recent=[candidate,...recent.filter(x=>x!==candidate)].slice(0,8);
+   save();renderRecent();
+   return;
+  }
+ }
+ if(playback===state){
+  state.loading=false;
+  if(state.wanted)playbackFeedback('Track couldn’t load. Tap Play to retry or Next to move on.');
+  updateButton();
+ }
+}
+async function recoverStream(){
+ const state=playback;
+ if(!state?.wanted||state.loading||!started)return;
+ if(!state.recovered){
+  state.recovered=true;
+  streamLinks.delete(songs[current]?.path);
+  const savedPosition=audio.currentTime;
+  const ok=await startStream(state,current,savedPosition);
+  if(playback!==state)return;
+  state.loading=false;
+  if(ok||!state.wanted)return;
+ }
+ const queue=automaticCandidates().filter(index=>index!==current);
+ if(queue.length)await playSong(queue[0],Boolean(mixQueue.length),queue);
+ else playbackFeedback('Playback stopped. Tap Play to retry.');
+}
 function playbackFeedback(message){
  $('playbackNotice').textContent=message;
  $('fullPlaybackNotice').textContent=message;
 }
-
 function togglePlay(){
- if(!started)return playSong(0);
+ if(!started||audio.error||audio.ended||playback?.loading&&audio.paused)return playSong(current,Boolean(mixQueue.length));
  if(audio.paused){
+  if(playback)playback.wanted=true;
   playbackFeedback('');
-  audio.play().catch(()=>playbackFeedback('Playback unavailable.'));
- }else audio.pause();
+  void audio.play().catch(()=>playSong(current,Boolean(mixQueue.length)));
+ }else{
+  if(playback)playback.wanted=false;
+  audio.pause();
+ }
 }
-
 function updateButton(){
  for(const id of ['miniPlay','fullPlay','lyricsPlay'])updateMusicIcon(id,audio.paused?'play':'pause',audio.paused?'Play':'Pause');
+ if(navigator.mediaSession)navigator.mediaSession.playbackState=!started?'none':audio.paused?'paused':'playing';
 }
-
 function next(){
- if(mixQueue.length){const nextIndex=mixQueue.indexOf(current)+1;if(nextIndex<mixQueue.length)playSong(mixQueue[nextIndex],true);else if(repeat===1)playSong(mixQueue[0],true);return}
- if(shuffle&&songs.length>1){
-  let n;
-  do{n=Math.floor(Math.random()*songs.length)}
-  while(n===current);
-  playSong(n);
- }else playSong((current+1)%songs.length);
+ const index=nextIndex(false);
+ if(index!==null)void playSong(index,Boolean(mixQueue.length));
+}
+function updateMediaMetadata(){
+ if(!navigator.mediaSession||!window.MediaMetadata)return;
+ const track=songs[current];
+ navigator.mediaSession.metadata=track?new MediaMetadata({
+  title:track.title,artist:track.artist,album:track.album,
+  artwork:[{src:new URL(track.artwork||'./icon-512.png',location.href).href}]
+ }):null;
+}
+function setupMediaControls(){
+ if(!navigator.mediaSession)return;
+ for(const [type,handler] of [
+  ['play',()=>{if(audio.paused)togglePlay()}],
+  ['pause',()=>{if(playback)playback.wanted=false;audio.pause()}],
+  ['nexttrack',next],['previoustrack',previous],
+  ['seekto',event=>{if(Number.isFinite(event.seekTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,Math.max(0,event.seekTime))}]
+ ]){
+  try{navigator.mediaSession.setActionHandler(type,handler)}catch{}
+ }
 }
 
 function previous(){
@@ -314,6 +433,7 @@ function toggleShuffle(){
  shuffle=!shuffle;
  $('shuffleBtn').classList.toggle('selected',shuffle);
  $('shuffleBtn').setAttribute('aria-pressed',String(shuffle));
+ planned=null;prepareNext();
 }
 
 function toggleRepeat(){
@@ -324,6 +444,7 @@ function toggleRepeat(){
  $('repeatBtn').classList.toggle('selected',repeat!==0);
  $('repeatBtn').setAttribute('aria-pressed',String(repeat!==0));
  updateMusicIcon('repeatBtn',repeat===2?'repeat-one':'repeat',$('repeatLabel').textContent);
+ prepareNext();
 }
 
 audio.ontimeupdate=()=>{
@@ -340,13 +461,13 @@ audio.onloadedmetadata=()=>{
 };
 audio.onplay=updateButton;
 audio.onpause=updateButton;
+audio.onerror=()=>void recoverStream();
 audio.onended=()=>{
- if(repeat===2){
-  audio.currentTime=0;
-  audio.play().catch(updateButton);
- }else if(mixQueue.length||repeat===1||shuffle||current<songs.length-1){
-  next();
- }else updateButton();
+ if(!playback?.wanted||playback.loading){updateButton();return}
+ if(repeat===2&&audio.src){audio.currentTime=0;void audio.play().catch(()=>recoverStream());return}
+ const queue=automaticCandidates();
+ if(queue.length)void playSong(queue[0],Boolean(mixQueue.length),queue);
+ else updateButton();
 };
 
 function followCurrentLyric(){
@@ -719,6 +840,38 @@ function showLicence(i){
 /* VYBE ACCOUNT SYSTEM */
 
 let smsTarget=null;
+const usernameSetup=$('usernameSetup');
+function normalizeUsername(value){
+ const handle=value.trim().toLowerCase();
+ if(!/^[a-z0-9_]{3,24}$/.test(handle))throw Error('Use 3–24 letters, numbers or underscores for your username.');
+ return handle;
+}
+async function verifyUsernameAvailable(handle){
+ const {data,error}=await db.rpc('vybe_username_available_v1414',{p_handle:handle});
+ if(error)throw Error(error.code==='PGRST202'?'Username setup requires the database update.':error.message);
+ if(!data)throw Error('This username is taken. Try another one.');
+}
+async function checkUsername(owner){
+ const {data,error}=await db.from('vybe_social_profiles').select('handle').eq('user_id',owner.id).maybeSingle();
+ if(user?.id!==owner.id||error||data?.handle)return;
+ $('usernameStatus').textContent='';
+ $('setupUsername').value=owner.user_metadata?.vybe_signup_handle||'';
+ if(!usernameSetup.open)usernameSetup.showModal();
+}
+usernameSetup.addEventListener('cancel',event=>event.preventDefault());
+$('usernameSetupForm').onsubmit=async event=>{
+ event.preventDefault();
+ const owner=user?.id;if(!owner)return;
+ const button=$('saveUsername');button.disabled=true;$('usernameStatus').textContent='';
+ try{
+  const handle=normalizeUsername($('setupUsername').value);
+  const {error}=await db.from('vybe_social_profiles')
+   .upsert({user_id:owner,handle,display_name:handle,bio:''},{onConflict:'user_id',ignoreDuplicates:true});
+  if(error)throw Error(error.code==='23505'?'This username is taken. Try another one.':error.message);
+  if(owner===user?.id)usernameSetup.close();
+ }catch(e){if(owner===user?.id)$('usernameStatus').textContent=e.message}
+ finally{button.disabled=false}
+};
 async function otpAction(button,run){
  button.disabled=true;
  try{if(!await connectSupabase())throw Error(connectionIssue);await run()}
@@ -729,8 +882,13 @@ $('otpSend').onclick=e=>otpAction(e.currentTarget,async()=>{
  if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Enter country code and number, such as +91 followed by 10 digits.');
  smsTarget=null;
  const owner=user?.id||null;
- const result=owner?await db.auth.updateUser({phone}):await db.auth.signInWithOtp({phone});
- if(result.error)throw result.error;
+ const signup=!owner&&authMode==='signup';
+ const handle=signup?normalizeUsername($('signupUsername').value):null;
+ if(handle)await verifyUsernameAvailable(handle);
+ const result=owner?await db.auth.updateUser({phone}):await db.auth.signInWithOtp({phone,options:{
+  shouldCreateUser:signup,...(handle?{data:{vybe_signup_handle:handle}}:{})
+ }});
+ if(result.error){if(handle)await verifyUsernameAvailable(handle);throw result.error}
  smsTarget={phone,owner};$('phoneMsg').textContent='SMS requested. Enter the code here.';
 });
 $('otpVerify').onclick=e=>otpAction(e.currentTarget,async()=>{
@@ -760,6 +918,7 @@ function closeAuth(){
 
 function updateAuthScreen(){
  const signup=authMode==='signup';
+ $('signupUsernameField').hidden=!signup||!!user;
  $('authHeading').textContent=signup?
  'Create account':'Sign in';
  $('authDescription').textContent=signup?
@@ -794,15 +953,18 @@ async function submitAuth(e){
  $('authMessage').textContent='Please wait...';
  try{
   let result;
+  let handle;
   if(signup){
+   handle=normalizeUsername($('signupUsername').value);
+   await verifyUsernameAvailable(handle);
    result=await db.auth.signUp({
     email,password,
-    options:{emailRedirectTo:location.origin+location.pathname}
+    options:{emailRedirectTo:location.origin+location.pathname,data:{vybe_signup_handle:handle}}
    });
   }else{
    result=await db.auth.signInWithPassword({email,password});
   }
-  if(result.error)throw result.error;
+  if(result.error){if(handle)await verifyUsernameAvailable(handle);throw result.error}
   if(signup&&!result.data.session){
    authFeedback('Account created. Check your email for the confirmation link, then return to VYBE and sign in.',true);
   }else{
@@ -832,16 +994,16 @@ async function activateUserOnce(newUser){
 
  if(!user)guestSnapshot=snapshot();
  user=newUser;
+ void checkUsername(newUser).catch(error=>console.warn('Username check:',error));
  cloudReady=false;
  $('accountButton').textContent='My Account';
  $('libraryStatus').textContent='Loading your cloud library...';
 
  try{
-  await loadCloudCatalogue();
-  const {data,error}=await db.from('user_libraries')
-   .select('likes,playlists,recent')
-   .eq('user_id',newUser.id)
-   .maybeSingle();
+  const [, {data,error}]=await Promise.all([
+   loadCloudCatalogue(),
+   db.from('user_libraries').select('likes,playlists,recent').eq('user_id',newUser.id).maybeSingle()
+  ]);
 
   if(error)throw error;
   if(!user||user.id!==newUser.id)return;
@@ -897,8 +1059,9 @@ async function deactivateUser(){
   });
  }
  mixRequest++;mixIndexes=[];mixQueue=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
- playbackRequest++;playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.length=0;initFilters();
+ playback=null;planned=null;streamEpoch++;streamLinks.clear();signing.clear();playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.length=0;updateMediaMetadata();initFilters();
  user=null;
+ usernameSetup.close();
  closeNowPlaying();
  cloudReady=false;
  cloudRevision=0;
@@ -957,12 +1120,12 @@ async function initAuth(){
   return;
  }
  try{
-  const {data,error}=await db.auth.getUser();
+  const {data,error}=await db.auth.getSession();
   if(error){
    console.warn('Supabase session:',error.message);
    $('libraryStatus').textContent='Local library ready. Sign in to sync.';
-  }else if(data?.user){
-   await activateUser(data.user);
+  }else if(data?.session?.user){
+   await activateUser(data.session.user);
   }else{
    $('libraryStatus').textContent='Local library ready. Sign in to sync.';
   }
@@ -977,6 +1140,7 @@ async function initAuth(){
  }
 }
 
+setupMediaControls();
 initFilters();
 showTab('home');
 applyLibrary({likes:safeRead('vybeLikes',[]),playlists:safeRead('vybePlaylists',[]),recent:safeRead('vybeRecent',[])});

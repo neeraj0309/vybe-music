@@ -3,7 +3,7 @@ import {mountSocial} from './social.js?v=14.4';
 import {mountReelCamera} from './reel-camera.js?v=14.11';
 import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.11';
 import {recordMetric} from './metrics.js?v=14';
-import {mountCircle} from './circle.js?v=14.6';
+import {mountCircle} from './circle.js?v=14.14';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');

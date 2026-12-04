@@ -591,3 +591,25 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
   height: 100dvh;
   background: var(--bg);
 }
+
+#circle .chatListHead, #circle .chatThreadHead { display:flex; align-items:center; gap:12px; }
+#circle .chatListHead { justify-content:space-between; }
+#circle .chatListHead h2, #circle .chatThreadHead h2 { margin:0; }
+#circle .chatSearch { display:block; margin:12px 0; }
+#circle .chatSearch span { display:block; margin-bottom:4px; font-size:13px; color:var(--muted); }
+#circle :is(.chatSearch input,#contactPhone) { width:100%; }
+#circle .chatEntry { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px; padding:7px 0; border-bottom:1px solid var(--line); }
+#circle .chatPerson { display:flex; min-width:0; align-items:center; gap:10px; border:0; background:transparent; padding:4px 2px; text-align:left; }
+#circle .chatAvatar { flex:0 0 39px; height:39px; display:grid; place-items:center; border-radius:50%; background:#2d514b; color:var(--ink); font-weight:750; }
+#circle .chatPerson strong { overflow-wrap:anywhere; }
+#circle .chatEntry small { color:var(--muted); }
+#circle.chatOpen :is(#friendsPanel,#deviceHint) { display:none; }
+#circle #thread { display:flex; flex-direction:column; gap:10px; min-height:min(65dvh,650px); }
+#circle #history { flex:1 1 auto; }
+#circle .chatComposer { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end; }
+#circle .chatComposer textarea { width:100%; resize:vertical; border-radius:18px; }
+#phoneContact form label, #phoneContact .findByPhone { display:block; margin:10px 0 6px; }
+#phoneContact .row { margin-top:10px; }
+#phoneContact #contactStatus:empty { display:none; }
+#usernameSetup { color:var(--ink); width:min(calc(100% - 28px),420px); }
+#usernameSetup::backdrop { background:#0b1112cc; }

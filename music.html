@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101517">
 <title>VYBE Music</title>
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.4">
+<link rel="stylesheet" href="launch.css?v=14.14">
 <link rel="stylesheet" href="lyrics.css?v=14.13">
 </head>
 <body class="music">
@@ -211,6 +211,8 @@ onclick="if(event.target===this)closeModal()">
 <div class="logo">VYBE<span> MUSIC</span></div>
 <h1 id="authHeading">Sign in</h1>
 <p id="authDescription"></p>
+<label id="signupUsernameField" for="signupUsername" hidden>Username
+<input class="authinput" id="signupUsername" minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. neeraj_music"></label>
 
 <form id="authForm" onsubmit="submitAuth(event)">
 <input class="authinput" id="authEmail" type="email" aria-label="Email address"
@@ -235,9 +237,20 @@ onclick="switchAuth()">Create an account</button>
 </div>
 </div>
 
+<dialog id="usernameSetup" class="authcard" aria-labelledby="usernameSetupTitle">
+<form id="usernameSetupForm">
+<h2 id="usernameSetupTitle">Choose your VYBE username</h2>
+<p>People will see this name on your profile. Use 3–24 letters, numbers or underscores.</p>
+<label for="setupUsername">Username</label>
+<input class="authinput" id="setupUsername" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false">
+<button class="primary authaction" id="saveUsername" type="submit">Save username</button>
+<p id="usernameStatus" role="status"></p>
+</form>
+</dialog>
+
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14.13"></script>
+<script src="music.js?v=14.14"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // Pilot device keys stay in IndexedDB. Account switching changes the key namespace.
 export function mountCircle({db,member,watchStatus,notice,login}){
  const $=id=>document.getElementById(id);
+ const phoneDialog=$('phoneContact');
  let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='',lastStatuses='';
  const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
@@ -22,8 +23,9 @@ export function mountCircle({db,member,watchStatus,notice,login}){
    tx.oncomplete=()=>{store.close();yes(value)};tx.onabort=()=>{store.close();no(tx.error)};
   });
  }
- function clearThread(){threadSeq++;lastThread='';peer=null;$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
+ function clearThread(){threadSeq++;lastThread='';peer=null;$('circle').classList.remove('chatOpen');$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
  function close(){epoch++;open=false;lastContacts='';lastStatuses='';clearThread();uid='';pair=null;profile=null;
+  phoneDialog.close();$('contactForm').reset();$('contactStatus').textContent='';$('chatSearch').value='';
   $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
  const action=(label,fn)=>{
   const b=document.createElement('button');b.textContent=label;
@@ -32,6 +34,28 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  function row(parent,label,...controls){
   const el=document.createElement('div');el.className='contactRow';
   const s=document.createElement('span');s.textContent=label;el.append(s,...controls);parent.append(el);
+ }
+ function filterChats(){
+  const query=$('chatSearch').value.trim().toLocaleLowerCase();
+  let count=0;
+  for(const entry of $('contacts').children){
+   entry.hidden=!entry.dataset.name.includes(query);
+   if(!entry.hidden)count++;
+  }
+  $('chatEmpty').hidden=count>0;
+  $('chatEmpty').textContent=query?'No matching conversations.':'Start a conversation with New chat.';
+ }
+ function chatEntry(p,buttons,message){
+  const entry=document.createElement('div');entry.className='chatEntry';entry.dataset.name=p.alias.toLocaleLowerCase();
+  const person=message||document.createElement('div');person.className='chatPerson';
+  const avatar=document.createElement('span');avatar.className='chatAvatar';avatar.setAttribute('aria-hidden','true');
+  avatar.textContent=p.alias.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase()||'V';
+  const title=document.createElement('strong');title.textContent=p.alias;person.replaceChildren(avatar,title);
+  if(!message){
+   const status=document.createElement('small');status.textContent=p.state==='incoming'?'Chat request':'Request pending';person.append(status);
+  }
+  const controls=document.createElement('div');controls.className='row';controls.append(...buttons);
+  entry.append(person,controls);$('contacts').append(entry);
  }
  async function openCircle(){
   close();open=true;const version=epoch;
@@ -57,17 +81,19 @@ export function mountCircle({db,member,watchStatus,notice,login}){
     const summary=document.createElement('summary');summary.textContent='More';
     summary.setAttribute('aria-label','More actions for '+p.alias);
     more.append(summary);
-    if(p.state==='friend')buttons.push(action('Message',async()=>{
+    const message=p.state==='friend'?action('Message',async()=>{
      if(local!==profile.pub)throw Error('Open your original browser to use messages.');
-     clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;
-     await history();$('thread').scrollIntoView({block:'start'});
-    }));
+     clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;$('circle').classList.add('chatOpen');
+     $('backToChats').focus();await history();
+    }):null;
+    if(message)message.setAttribute('aria-label','Message '+p.alias);
     if(p.state==='incoming')buttons.push(act('Accept','accept'));
     more.append(act(p.state==='friend'?'Remove':'Dismiss','remove'));
     more.append(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
     more.append(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
-    row($('contacts'),p.state==='friend'?p.alias:p.alias+' · '+p.state,...buttons,more);
+    chatEntry(p,[...buttons,more],message);
    }
+   filterChats();
   }
   if(peer&&!data.links.some(p=>p.id===peer.id&&p.state==='friend'))clearThread();
   const statuses=data.statuses||[];
@@ -109,11 +135,87 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  }
  // Bind visible controls with their own busy state.
  function click(id,fn){$(id).onclick=async()=>{const v=epoch;$(id).disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{$(id).disabled=false}}}
- click('joinBtn',async()=>{const pub=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
-  await call('join',{alias:$('alias').value,pub});await refresh()});
+ click('joinBtn',async()=>{
+  const v=epoch,owner=uid;
+  const {data,error}=await db.from('vybe_social_profiles').select('handle').eq('user_id',owner).maybeSingle();
+  if(v!==epoch)return;
+  if(error)throw error;
+  if(!data?.handle){login();throw Error('Choose your username in Music before setting up Chats.')}
+  const pub=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
+  if(v!==epoch)return;
+  await call('join',{alias:data.handle,pub});await refresh();
+ });
  click('inviteBtn',async()=>{await call('invite',{code:$('inviteCode').value.trim()});$('inviteCode').value='';await refresh()});
  click('showCode',()=>{$('code').hidden=!$('code').hidden});
- click('rotateCode',async()=>{await call('rotate');await refresh()});
+ async function contactRpc(name,args={}){
+  const {data,error}=await db.rpc(name,args);
+  if(error)throw Error(error.code==='PGRST202'?'Phone contact lookup requires the database update.':error.message);
+  return data;
+ }
+ const discovery=(args={})=>contactRpc('vybe_phone_discovery_v1414',args);
+ const contactStatus=text=>{$('contactStatus').textContent=text};
+ function canonicalPhone(value){
+  const compact=value.trim().replace(/[\s().-]/g,'');
+  const phone=/^[6-9]\d{9}$/.test(compact)?'+91'+compact:compact.replace(/^00/,'+');
+  if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Enter a phone number with its country code.');
+  return phone;
+ }
+ click('rotateCode',async()=>{
+  await call('rotate');await refresh();
+  if(await discovery().catch(()=>false))await discovery({enabled:true});
+ });
+ $('chatSearch').oninput=filterChats;
+ $('backToChats').onclick=()=>{clearThread();$('chatSearch').focus()};
+ const discoveryBox=$('discoverablePhone');
+ let contactView=0;
+ phoneDialog.addEventListener('close',()=>{if(!phoneDialog.open){contactView++;$('contactForm').reset();contactStatus('')}});
+ $('closePhoneContact').onclick=()=>phoneDialog.close();
+ $('newContact').onclick=async()=>{
+  const v=epoch,view=++contactView;
+  const current=()=>v===epoch&&view===contactView&&phoneDialog.open;
+  contactStatus('');$('shareInvite').hidden=true;$('contactForm').reset();$('invitePhone').disabled=false;
+  discoveryBox.checked=false;discoveryBox.disabled=true;$('pickContact').hidden=!navigator.contacts?.select;
+  phoneDialog.showModal();
+  try{const enabled=await discovery();if(current()){discoveryBox.checked=enabled;discoveryBox.disabled=false}}
+  catch(e){if(current())contactStatus(e.message)}
+ };
+ discoveryBox.onchange=async()=>{
+  const v=epoch,view=contactView,checked=discoveryBox.checked;
+  const current=()=>v===epoch&&view===contactView&&phoneDialog.open;
+  discoveryBox.disabled=true;contactStatus('');
+  try{const enabled=await discovery({enabled:checked});if(current())discoveryBox.checked=enabled}
+  catch(e){if(current()){discoveryBox.checked=!checked;contactStatus(e.message)}}
+  finally{if(current())discoveryBox.disabled=false}
+ };
+ $('pickContact').onclick=async()=>{
+  const v=epoch,view=contactView;
+  try{
+   const [selected]=await navigator.contacts.select(['tel'],{multiple:false});
+   if(v===epoch&&view===contactView&&phoneDialog.open&&selected?.tel?.[0])$('contactPhone').value=selected.tel[0];
+  }catch(e){if(v===epoch&&view===contactView&&phoneDialog.open&&e.name!=='AbortError')contactStatus('Enter the contact’s number to continue.')}
+ };
+ $('contactForm').onsubmit=async event=>{
+  event.preventDefault();
+  const v=epoch,view=contactView,send=$('invitePhone');
+  const current=()=>v===epoch&&view===contactView&&phoneDialog.open;
+  send.disabled=true;$('shareInvite').hidden=true;contactStatus('');
+  try{
+   const sent=await contactRpc('vybe_invite_contact_v1414',{p_phone:canonicalPhone($('contactPhone').value)});
+   if(!current())return;
+   contactStatus(sent?'Chat request sent. You can message when it’s accepted.':'A chat request couldn’t be sent to this number.');
+   $('shareInvite').hidden=sent;
+   if(sent)await refresh();
+  }catch(e){if(current())contactStatus(e.message)}
+  finally{if(current())send.disabled=false}
+ };
+ $('shareInvite').onclick=async()=>{
+  const v=epoch,view=contactView;
+  try{
+   const url=new URL('./',location.href).href;
+   if(navigator.share)await navigator.share({title:'VYBE',text:'Join me on VYBE',url});
+   else{await navigator.clipboard.writeText(url);if(v===epoch&&view===contactView&&phoneDialog.open)contactStatus('VYBE invite link copied.')}
+  }catch(e){if(v===epoch&&view===contactView&&phoneDialog.open&&e.name!=='AbortError')contactStatus('Share the VYBE home page link with your contact.')}
+ };
  click('sendMsg',async()=>{
   if(!peer)return;const p=peer,me=uid,v=epoch,txt=$('draft').value.trim();if(!txt)return;
   const key=await secret(p,pair),iv=crypto.getRandomValues(new Uint8Array(12)),id=crypto.randomUUID();
