@@ -613,3 +613,94 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 #phoneContact #contactStatus:empty { display:none; }
 #usernameSetup { color:var(--ink); width:min(calc(100% - 28px),420px); }
 #usernameSetup::backdrop { background:#0b1112cc; }
+
+/* VYBE mobile inbox */
+#circle {
+  --chat-surface: #162127;
+  --chat-highlight: #a9f1dd;
+  padding: clamp(14px, 4vw, 28px) 14px 18px;
+}
+.circleHeader { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.circleHeader h1 { margin: 0; font-size: clamp(27px, 6vw, 38px); letter-spacing: -.06em; }
+.circleHeader .row { margin: 0; flex-wrap: nowrap; }
+.circleHeader button { padding: 6px 10px; font-size: 12px; border-radius: 99px; background: transparent; }
+#circle #friendsPanel { padding: 0; border: 0; background: transparent; box-shadow: none; }
+#circle .chatListHead { flex-wrap: wrap; gap: 8px; }
+#chatFilters { display: flex; flex-wrap: wrap; gap: 5px; }
+#chatFilters button { padding: 6px 10px; font-size: 13px; border-radius: 99px; background: transparent; }
+#chatFilters button[aria-pressed="true"] { color: var(--chat-highlight); background: #234744; border-color: #42776c; }
+#requestCount { margin-inline-start: 3px; color: var(--chat-highlight); font-variant-numeric: tabular-nums; }
+#newContact { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; font-size: 13px; padding-inline: 11px; }
+#newContact .icon { width: 16px; height: 16px; }
+#circle .chatSearch { display: flex; gap: 9px; align-items: center; padding-inline: 12px; background: var(--chat-surface); border-radius: 13px; border: 1px solid var(--line); }
+.chatSearch > .icon { flex: 0 0 18px; width: 18px; height: 18px; color: var(--chat-highlight); }
+#circle .chatSearch input { border: 0; padding-inline: 1px; background: transparent; }
+#circle .chatEntry { grid-template-columns: minmax(0,1fr) auto; padding: 6px 0; }
+#circle .chatEntry .row { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; }
+#circle .chatPerson { padding: 4px; min-height: 58px; }
+#circle .chatAvatar { flex-basis: 44px; height: 44px; min-width: 44px; border-radius: 15px; background: #24474f; }
+#circle .chatEntry:nth-child(3n + 2) .chatAvatar { background: #4e3c57; }
+#circle .chatEntry:nth-child(3n) .chatAvatar { background: #4d3e35; }
+#circle .chatEntry .contactOptions { position: relative; }
+#circle .contactOptions summary { display: grid; place-items: center; color: var(--muted); font-size: 0; width: 44px; min-height: 44px; cursor: pointer; }
+#circle .contactOptions summary::after { content: "···"; font-size: 24px; font-weight: 700; }
+#circle .contactOptions[open] { z-index: 3; }
+#circle .contactOptions[open] .contactMenu { position: absolute; right: 0; top: 100%; min-width: 116px; padding: 4px; border-radius: 13px; border: 1px solid var(--line); background: var(--chat-surface); box-shadow: 0 8px 24px #0007; }
+#circle .contactMenu button { width: 100%; margin: 0; text-align: left; background: transparent; border: 0; }
+#circle #chatEmpty { padding: 24px 5px; margin: 0; color: var(--muted); }
+#circle .inviteOptions { border-top: 0; color: var(--muted); font-size: 13px; }
+#circle #deviceHint { display: block; margin-top: 12px; }
+#circle.chatOpen .circleHeader, #circle.chatOpen #deviceHint { display: none; }
+#circle #thread { padding: 0; margin: 0; border: 1px solid #2c3943; border-radius: 18px; overflow: hidden; background: #101a22; height: clamp(270px, calc(100dvh - var(--head) - var(--foot) - 34px), 760px); min-height: 0; }
+#circle .chatThreadHead { padding: 9px 12px; border-bottom: 1px solid #2b414a; background: #19272f; }
+#circle .chatThreadHead button { border: 0; background: transparent; padding: 5px 8px; }
+#circle .chatThreadHead h2 { min-width: 0; overflow-wrap: anywhere; font-size: 19px; }
+#circle #history { background: radial-gradient(ellipse at 100% 90%,#143a3a 0,transparent 60%),#111d25; margin: 0; padding: 12px; border-radius: 0; min-height: 0; max-height: none; }
+#circle .emptyThread { margin: auto; color: var(--muted); }
+#circle .chatBubble.mine { background: #224d48; color: #edfff8; }
+#circle .chatBubble.theirs { background: #2a3548; color: #f1f5ff; }
+#circle .chatBubble small { opacity: .76; }
+#circle .chatComposer { padding: 8px; border-top: 1px solid #2b414a; }
+#circle .chatComposer textarea { min-height: 46px; padding: 11px 12px; resize: none; background: #192831; }
+#circle #sendMsg { display: grid; place-items: center; border-radius: 50%; width: 46px; height: 46px; padding: 8px; }
+
+/* Controls that keep the clip in view */
+.app.reelMode { background: #0c1015; }
+.app.reelMode > header { display: none; }
+.app.reelMode > main { padding-top: 0; }
+.app.reelMode #watch { --reel-height: calc(100dvh - var(--foot) - 16px); border: 0; border-radius: 0; box-shadow: none; }
+#cards .reelCreatorAvatar { border-radius: 50%; }
+#cards .reelAudio { background: #10171eb8; border-color: transparent; }
+#cards .rail button:hover { background: #222d3b80; }
+#reelCamera[data-ratio="portrait"] #cameraView { object-fit: cover; }
+#reelCamera .captureControl { grid-template-columns: 1fr 76px 1fr; justify-items: center; gap: 10px; }
+#reelCamera .captureRatios { bottom: calc(136px + env(safe-area-inset-bottom)); }
+#reelCamera #captureStatus { bottom: calc(185px + env(safe-area-inset-bottom)); }
+#reelCamera .galleryAction, #reelCamera #recordTimer { display: grid; justify-items: center; gap: 3px; padding: 5px 10px; font-size: 12px; }
+#reelCamera .captureSide { display: grid; place-items: center; gap: 3px; }
+#reelCamera #recordTimer[aria-pressed="true"] { color: #ffc4b2; border-color: #ffc4b280; }
+#reelCamera #captureCountdown { position: absolute; inset: 0; display: grid; place-items: center; color: white; font-size: clamp(64px,25vw,140px); font-weight: 820; text-shadow: 0 3px 32px #000; pointer-events: none; }
+#composer #editTools { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+#composer #editTools button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; }
+#composer #editTools .icon { width: 18px; height: 18px; }
+@media (max-width: 620px) {
+  .app.reelMode #watch { --reel-height: calc(100dvh - var(--foot)); width: 100%; max-width: none; margin: 0; }
+  .app.reelMode #watch .feedHeader { padding-top: max(10px,env(safe-area-inset-top)); }
+}
+
+/* Music discovery and queue */
+.music .hero { gap: 8px; }
+.music .musicSearchLauncher { display: inline-flex; align-items: center; gap: 8px; text-align: left; color: var(--ink); background: #121f2be6; border: 1px solid #627887; border-radius: 12px; position: relative; width: fit-content; }
+.music .musicSearchLauncher .icon { color: var(--aqua); }
+.music .nowplaying { background: radial-gradient(ellipse at 50% 20%,#243948 0,transparent 65%),#10191e; padding-top: max(14px,env(safe-area-inset-top)); }
+.music .bigart { display: grid; width: min(72vw,42dvh,345px); border-radius: 18px; box-shadow: 0 10px 35px #0007; }
+.music .songhead h2 { letter-spacing: -.035em; }
+.music .playerbottom button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding-inline: 9px; }
+.music .playerbottom button .icon { width: 18px; height: 18px; }
+.music .playerbottom #showLyrics { border-color: #56877f; color: var(--aqua); }
+.music .sheetitem .icon { margin-inline-end: 8px; vertical-align: middle; }
+.musicQueue { padding: 0; margin: 0; list-style: none; }
+.musicQueue li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.musicQueue li > button { background: transparent; min-width: 40px; border: 0; }
+.musicQueue .queuedSong { display: grid; text-align: left; overflow-wrap: anywhere; }
+.musicQueue small, .queueNext { color: var(--muted); }

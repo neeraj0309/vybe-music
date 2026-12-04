@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101517">
 <title>VYBE Music</title>
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.14">
+<link rel="stylesheet" href="launch.css?v=14.15">
 <link rel="stylesheet" href="lyrics.css?v=14.13">
 </head>
 <body class="music">
@@ -32,6 +32,7 @@ onclick="openAccount()">Account</button>
 <div class="hero">
 <div class="record" aria-hidden="true"></div>
 <h1>Music</h1>
+<button type="button" class="musicSearchLauncher" onclick="focusMusicSearch()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#search"></use></svg>Search songs or artists</button>
 <button id="startListening" class="primary" onclick="playSong(0)">Play featured</button>
 <button id="signInForMusic" class="primary" onclick="openAuth('signin')" hidden>Sign in to listen</button>
 </div>
@@ -189,8 +190,8 @@ onclick="togglePlay()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" 
 <p id="fullPlaybackNotice" class="playbackNotice" role="status"></p>
 <div class="playerbottom">
 <button type="button" id="showLyrics" aria-controls="lyricsPanel" aria-expanded="false" onclick="toggleLyrics()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.4#music"></use></svg>View lyrics</button>
-<button onclick="choosePlaylist(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#plus"></use></svg>Playlist</button>
-<button onclick="showLicence(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#info"></use></svg>Track Info</button>
+<button type="button" id="openQueue" onclick="showQueue()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#queue"></use></svg>Queue</button>
+<button type="button"  onclick="showTrackActions(current)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#more"></use></svg>More</button>
 </div>
 <p class="muted" id="repeatLabel" style="text-align:center">
 Repeat off
@@ -251,6 +252,6 @@ onclick="switchAuth()">Create an account</button>
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14.14"></script>
+<script src="music.js?v=14.15"></script>
 </body>
 </html>

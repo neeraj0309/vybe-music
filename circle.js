@@ -2,6 +2,8 @@
 export function mountCircle({db,member,watchStatus,notice,login}){
  const $=id=>document.getElementById(id);
  const phoneDialog=$('phoneContact');
+ const filters=$('chatFilters');
+ let chatFilter='friend';
  let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='',lastStatuses='';
  const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
@@ -25,7 +27,7 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  }
  function clearThread(){threadSeq++;lastThread='';peer=null;$('circle').classList.remove('chatOpen');$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
  function close(){epoch++;open=false;lastContacts='';lastStatuses='';clearThread();uid='';pair=null;profile=null;
-  phoneDialog.close();$('contactForm').reset();$('contactStatus').textContent='';$('chatSearch').value='';
+  phoneDialog.close();$('contactForm').reset();$('contactStatus').textContent='';$('chatSearch').value='';chatFilter='friend';
   $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
  const action=(label,fn)=>{
   const b=document.createElement('button');b.textContent=label;
@@ -39,17 +41,20 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   const query=$('chatSearch').value.trim().toLocaleLowerCase();
   let count=0;
   for(const entry of $('contacts').children){
-   entry.hidden=!entry.dataset.name.includes(query);
+   const filter=entry.dataset.state==='friend'?'friend':'requests';
+   entry.hidden=filter!==chatFilter||!entry.dataset.name.includes(query);
    if(!entry.hidden)count++;
   }
   $('chatEmpty').hidden=count>0;
-  $('chatEmpty').textContent=query?'No matching conversations.':'Start a conversation with New chat.';
+  $('chatEmpty').textContent=query?'No matches.':chatFilter==='requests'?'No chat requests.':'Start a conversation with New chat.';
+  for(const button of filters.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.chatFilter===chatFilter));
  }
+ function initials(name){return name.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase()||'V'}
  function chatEntry(p,buttons,message){
-  const entry=document.createElement('div');entry.className='chatEntry';entry.dataset.name=p.alias.toLocaleLowerCase();
+  const entry=document.createElement('div');entry.className='chatEntry';entry.dataset.name=p.alias.toLocaleLowerCase();entry.dataset.state=p.state;
   const person=message||document.createElement('div');person.className='chatPerson';
   const avatar=document.createElement('span');avatar.className='chatAvatar';avatar.setAttribute('aria-hidden','true');
-  avatar.textContent=p.alias.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase()||'V';
+  avatar.textContent=initials(p.alias);
   const title=document.createElement('strong');title.textContent=p.alias;person.replaceChildren(avatar,title);
   if(!message){
    const status=document.createElement('small');status.textContent=p.state==='incoming'?'Chat request':'Request pending';person.append(status);
@@ -74,23 +79,26 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   if(contactsRevision!==lastContacts){
    lastContacts=contactsRevision;
    $('contacts').replaceChildren();
+   const pending=data.links.filter(p=>p.state==='incoming').length;
+   $('requestCount').textContent=String(pending);$('requestCount').hidden=pending===0;
    for(const p of data.links){
     const act=(label,op)=>action(label,async()=>{await call(op,{peer:p.id});await refresh()});
     const buttons=[];
     const more=document.createElement('details');more.className='contactOptions';
     const summary=document.createElement('summary');summary.textContent='More';
     summary.setAttribute('aria-label','More actions for '+p.alias);
-    more.append(summary);
+    const menu=document.createElement('div');menu.className='contactMenu';
+    more.append(summary,menu);
     const message=p.state==='friend'?action('Message',async()=>{
      if(local!==profile.pub)throw Error('Open your original browser to use messages.');
-     clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;$('circle').classList.add('chatOpen');
+     clearThread();peer=p;$('thread').hidden=false;$('who').textContent=p.alias;$('threadAvatar').textContent=initials(p.alias);$('circle').classList.add('chatOpen');
      $('backToChats').focus();await history();
     }):null;
     if(message)message.setAttribute('aria-label','Message '+p.alias);
     if(p.state==='incoming')buttons.push(act('Accept','accept'));
-    more.append(act(p.state==='friend'?'Remove':'Dismiss','remove'));
-    more.append(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
-    more.append(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
+    menu.append(act(p.state==='friend'?'Remove':'Dismiss','remove'));
+    menu.append(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
+    menu.append(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));
     chatEntry(p,[...buttons,more],message);
    }
    filterChats();
@@ -131,7 +139,13 @@ export function mountCircle({db,member,watchStatus,notice,login}){
    }catch{}
    const bubble=document.createElement('div');bubble.className='chatBubble '+(m.a===me?'mine':'theirs');const name=document.createElement('small');name.textContent=m.a===me?'You':p.alias;const text=document.createElement('div');text.textContent=body;bubble.append(name,text);fragment.append(bubble);
   }
-  if(seq===threadSeq&&peer===p){lastThread=revision;const h=$('history'),bottom=h.scrollHeight-h.scrollTop-h.clientHeight<70;h.replaceChildren(fragment);if(bottom)h.scrollTop=h.scrollHeight;}
+  if(!rows.length){
+   const empty=document.createElement('p');empty.className='emptyThread';empty.textContent='Say hi to '+p.alias+'.';fragment.append(empty);
+  }
+  if(seq===threadSeq&&peer===p){
+   lastThread=revision;const h=$('history'),bottom=h.scrollHeight-h.scrollTop-h.clientHeight<70;
+   h.replaceChildren(fragment);if(bottom)h.scrollTop=h.scrollHeight;
+  }
  }
  // Bind visible controls with their own busy state.
  function click(id,fn){$(id).onclick=async()=>{const v=epoch;$(id).disabled=true;try{await fn()}catch(e){if(v===epoch)notice(e.message)}finally{$(id).disabled=false}}}
@@ -165,6 +179,10 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   if(await discovery().catch(()=>false))await discovery({enabled:true});
  });
  $('chatSearch').oninput=filterChats;
+ filters.onclick=event=>{
+  const button=event.target.closest('[data-chat-filter]');if(!button)return;
+  chatFilter=button.dataset.chatFilter;filterChats();
+ };
  $('backToChats').onclick=()=>{clearThread();$('chatSearch').focus()};
  const discoveryBox=$('discoverablePhone');
  let contactView=0;
@@ -173,7 +191,7 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  $('newContact').onclick=async()=>{
   const v=epoch,view=++contactView;
   const current=()=>v===epoch&&view===contactView&&phoneDialog.open;
-  contactStatus('');$('shareInvite').hidden=true;$('contactForm').reset();$('invitePhone').disabled=false;
+  contactStatus('');$('contactForm').reset();$('invitePhone').disabled=false;
   discoveryBox.checked=false;discoveryBox.disabled=true;$('pickContact').hidden=!navigator.contacts?.select;
   phoneDialog.showModal();
   try{const enabled=await discovery();if(current()){discoveryBox.checked=enabled;discoveryBox.disabled=false}}
@@ -198,23 +216,14 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   event.preventDefault();
   const v=epoch,view=contactView,send=$('invitePhone');
   const current=()=>v===epoch&&view===contactView&&phoneDialog.open;
-  send.disabled=true;$('shareInvite').hidden=true;contactStatus('');
+  send.disabled=true;contactStatus('');
   try{
    const sent=await contactRpc('vybe_invite_contact_v1414',{p_phone:canonicalPhone($('contactPhone').value)});
    if(!current())return;
-   contactStatus(sent?'Chat request sent. You can message when it’s accepted.':'A chat request couldn’t be sent to this number.');
-   $('shareInvite').hidden=sent;
+   contactStatus(sent?'Chat request sent. You can message when it’s accepted.':'A chat request couldn’t be sent to this number. Check the number or ask the member to turn on phone discovery.');
    if(sent)await refresh();
   }catch(e){if(current())contactStatus(e.message)}
   finally{if(current())send.disabled=false}
- };
- $('shareInvite').onclick=async()=>{
-  const v=epoch,view=contactView;
-  try{
-   const url=new URL('./',location.href).href;
-   if(navigator.share)await navigator.share({title:'VYBE',text:'Join me on VYBE',url});
-   else{await navigator.clipboard.writeText(url);if(v===epoch&&view===contactView&&phoneDialog.open)contactStatus('VYBE invite link copied.')}
-  }catch(e){if(v===epoch&&view===contactView&&phoneDialog.open&&e.name!=='AbortError')contactStatus('Share the VYBE home page link with your contact.')}
  };
  click('sendMsg',async()=>{
   if(!peer)return;const p=peer,me=uid,v=epoch,txt=$('draft').value.trim();if(!txt)return;
@@ -225,7 +234,13 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   if(v===epoch&&p===peer){$('draft').value='';await history()}
  });
  $('signCircle').onclick=login;
- setInterval(async()=>{if(!open||!uid||document.hidden||loading)return;loading=true;try{await refresh();await history()}catch(e){if(open){clearThread();notice(e.message)}}finally{loading=false}},7000);
+ setInterval(async()=>{
+  if(!open||!uid||document.hidden||loading)return;
+  loading=true;
+  try{await refresh();await history()}
+  catch{/* Keep this thread visible during transient errors. A successful refresh reconciles contact access. */}
+  finally{loading=false}
+ },7000);
  // Faster thread-only polling; no database publication changes required.
  let threadBusy=false;setInterval(async()=>{if(!open||!peer||document.hidden||loading||threadBusy)return;threadBusy=true;try{await history()}catch(e){/* regular refresh handles access changes */}finally{threadBusy=false}},2000);
  $('draft').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('sendMsg').disabled)$('sendMsg').click()}});

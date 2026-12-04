@@ -40,7 +40,8 @@ const songs=[];
 let unavailable={likes:[],recent:[],playlists:Object.create(null)};
 
 let lyricsRequest=0, lyricsTrack=null, lyricLines=[], activeLyric=-1;
-let mixIndexes=[],mixQueue=[],mixRequest=0;
+let mixIndexes=[],mixQueue=[],mixCursor=-1,mixRequest=0;
+let queuedTracks=[];
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
 async function loadCloudCatalogue(){
@@ -72,7 +73,7 @@ $('mixPrompts').onclick=event=>{
  const button=event.target.closest('button');
  if(button){$('mixPrompt').value=button.textContent;$('mixForm').requestSubmit()}
 };
-$('playMix').onclick=()=>{mixQueue=mixIndexes.slice();playSong(mixQueue[0],true)};
+$('playMix').onclick=()=>{mixQueue=mixIndexes.slice();mixCursor=-1;playSong(mixQueue[0],true)};
 $('mixForm').onsubmit=async event=>{
  event.preventDefault();
  const prompt=$('mixPrompt').value.trim(),request=++mixRequest;
@@ -209,7 +210,7 @@ function formatTime(s){
 }
 
 function musicIcon(name){
- return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#${name}"></use></svg>`;
+ return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.15#${name}"></use></svg>`;
 }
 function trackArtwork(track){
  return track?.artwork
@@ -268,7 +269,7 @@ function nextIndex(automatic){
  if(!songs.length)return null;
  if(automatic&&repeat===2)return current;
  if(mixQueue.length){
-  const i=mixQueue.indexOf(current)+1;
+  const i=mixCursor+1;
   return mixQueue[i]??(repeat===1?mixQueue[0]:null);
  }
  if(shuffle&&songs.length>1){
@@ -280,7 +281,7 @@ function nextIndex(automatic){
  return current+1<songs.length?current+1:(!automatic||repeat===1?0:null);
 }
 function prepareNext(){
- const next=nextIndex(true), track=songs[next];
+ const next=repeat===2?current:queuedTracks[0]??nextIndex(true), track=songs[next];
  if(!user||!track?.path||readyStream(track))return;
  void streamUrl(track).catch(()=>{});
 }
@@ -334,8 +335,8 @@ async function startStream(state,index,position=0){
  }
  return false;
 }
-async function playSong(i,fromMix=false,candidates=[i]){
- if(!fromMix)mixQueue=[];
+async function playSong(i,fromMix=false,candidates=[i],consumeQueue=false){
+ if(!fromMix){mixQueue=[];mixCursor=-1}
  if(!valid(i))return;
  if(songs[i].path&&!user)return openAuth('signin');
  const state={wanted:true,loading:false,recovered:false};
@@ -343,6 +344,9 @@ async function playSong(i,fromMix=false,candidates=[i]){
  playbackFeedback('');
  for(const candidate of [...new Set(candidates)]){
   if(!valid(candidate)||playback!==state||!state.wanted)break;
+  const queued=consumeQueue&&queuedTracks.includes(candidate);
+  if(queued)queuedTracks=queuedTracks.filter(index=>index!==candidate);
+  if(!queued&&mixQueue.includes(candidate))mixCursor=mixQueue.indexOf(candidate);
   if(await startStream(state,candidate)){
    if(playback!==state)return;
    state.loading=false;
@@ -371,8 +375,8 @@ async function recoverStream(){
   state.loading=false;
   if(ok||!state.wanted)return;
  }
- const queue=automaticCandidates().filter(index=>index!==current);
- if(queue.length)await playSong(queue[0],Boolean(mixQueue.length),queue);
+ const queue=[...queuedTracks,...automaticCandidates()].filter(index=>index!==current);
+ if(queue.length)await playSong(queue[0],Boolean(mixQueue.length),queue,true);
  else playbackFeedback('Playback stopped. Tap Play to retry.');
 }
 function playbackFeedback(message){
@@ -395,6 +399,7 @@ function updateButton(){
  if(navigator.mediaSession)navigator.mediaSession.playbackState=!started?'none':audio.paused?'paused':'playing';
 }
 function next(){
+ if(queuedTracks.length){void playSong(queuedTracks[0],Boolean(mixQueue.length),[...queuedTracks,...automaticCandidates()],true);return}
  const index=nextIndex(false);
  if(index!==null)void playSong(index,Boolean(mixQueue.length));
 }
@@ -420,7 +425,7 @@ function setupMediaControls(){
 
 function previous(){
  if(audio.currentTime>3){audio.currentTime=0;return}
- if(mixQueue.length){const previousIndex=mixQueue.indexOf(current)-1;if(previousIndex>=0)playSong(mixQueue[previousIndex],true);else audio.currentTime=0;return}
+ if(mixQueue.length){const previousIndex=mixCursor-1;if(previousIndex>=0)playSong(mixQueue[previousIndex],true);else audio.currentTime=0;return}
  playSong((current-1+songs.length)%songs.length);
 }
 
@@ -465,8 +470,8 @@ audio.onerror=()=>void recoverStream();
 audio.onended=()=>{
  if(!playback?.wanted||playback.loading){updateButton();return}
  if(repeat===2&&audio.src){audio.currentTime=0;void audio.play().catch(()=>recoverStream());return}
- const queue=automaticCandidates();
- if(queue.length)void playSong(queue[0],Boolean(mixQueue.length),queue);
+ const queue=[...queuedTracks,...automaticCandidates()];
+ if(queue.length)void playSong(queue[0],Boolean(mixQueue.length),queue,true);
  else updateButton();
 };
 
@@ -572,7 +577,7 @@ function closeNowPlaying(){
  document.body.style.overflow='';
 }
 
-function trackRow(s,i,add=true){
+function trackRow(s,i){
  return `<div class="track">
  <button class="cover" aria-label="Play ${esc(s.title)}" onclick="playSong(${i})">${trackArtwork(s)}</button>
  <button class="details" onclick="playSong(${i})">
@@ -580,9 +585,7 @@ function trackRow(s,i,add=true){
  <small>${esc(s.artist)} · ${esc(s.genre)}</small></button>
  <button class="iconbtn ${favourites.includes(i)?'selected':''}"
  aria-pressed="${favourites.includes(i)}" aria-label="${favourites.includes(i)?'Remove from liked songs':'Like track'}" onclick="like(${i})">${musicIcon('heart')}</button>
- ${add?`<button class="iconbtn"
- aria-label="Add to playlist" onclick="choosePlaylist(${i})">${musicIcon('plus')}</button>`:''}
- <button class="iconbtn" aria-label="Track and licence information" onclick="showLicence(${i})">${musicIcon('info')}</button>
+ <button class="iconbtn" aria-label="Actions for ${esc(s.title)}" onclick="showTrackActions(${i})">${musicIcon('more')}</button>
  </div>`;
 }
 
@@ -640,6 +643,7 @@ function renderSearch(){
  matches.map(x=>trackRow(x.s,x.i)).join(''):
  '<p class="empty">No songs found.</p>';
 }
+function focusMusicSearch(){showTab('search');$('query').focus()}
 
 function showTab(id,btn){
  if(!$('authScreen').classList.contains('hidden'))closeAuth();
@@ -762,6 +766,46 @@ function openModal(html){
 function closeModal(){
  $('modal').classList.add('hidden');
 }
+
+function showTrackActions(index){
+ if(!valid(index))return;
+ openModal(`<h2>${esc(songs[index].title)}</h2>
+ <button class="sheetitem" onclick="enqueueTrack(${index},true)">${musicIcon('next')}Play next</button>
+ <button class="sheetitem" onclick="enqueueTrack(${index})">${musicIcon('queue')}Add to queue</button>
+ <button class="sheetitem" onclick="choosePlaylist(${index})">${musicIcon('plus')}Add to playlist</button>
+ <button class="sheetitem" onclick="showLicence(${index})">${musicIcon('info')}Track credits and licence</button>`);
+}
+
+function enqueueTrack(index,first=false){
+ if(!valid(index))return;
+ queuedTracks=queuedTracks.filter(item=>item!==index);
+ if(first)queuedTracks.unshift(index);else queuedTracks.push(index);
+ prepareNext();
+ showQueue();
+}
+
+function showQueue(){
+ const entries=queuedTracks.filter(valid);
+ const automatic=nextIndex(true);
+ openModal(`<h2>Up next</h2>
+ ${entries.length?`<ol class="musicQueue">${entries.map((index,position)=>`<li>
+ <button class="queuedSong" onclick="playQueued(${index})"><strong>${esc(songs[index].title)}</strong><small>${esc(songs[index].artist)}</small></button>
+ ${position?`<button aria-label="Move ${esc(songs[index].title)} up" onclick="moveQueued(${position})">${musicIcon('up')}</button>`:''}
+ <button aria-label="Remove ${esc(songs[index].title)} from queue" onclick="removeQueued(${index})">${musicIcon('close')}</button></li>`).join('')}</ol>`:'<p class="empty">Your queue is empty.</p>'}
+ ${started&&valid(automatic)&&!entries.includes(automatic)?`<p class="queueNext">Autoplay · ${esc(songs[automatic].title)}</p>`:''}`);
+}
+
+function moveQueued(position){
+ [queuedTracks[position-1],queuedTracks[position]]=[queuedTracks[position],queuedTracks[position-1]];
+ prepareNext();showQueue();
+}
+
+function removeQueued(index){
+ queuedTracks=queuedTracks.filter(item=>item!==index);
+ prepareNext();showQueue();
+}
+
+function playQueued(index){closeModal();void playSong(index,Boolean(mixQueue.length),[index],true)}
 
 function choosePlaylist(i){
  if(!valid(i)||!canEdit())return;
@@ -1058,7 +1102,7 @@ async function deactivateUser(){
    check();
   });
  }
- mixRequest++;mixIndexes=[];mixQueue=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
+ mixRequest++;mixIndexes=[];mixQueue=[];mixCursor=-1;queuedTracks=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
  playback=null;planned=null;streamEpoch++;streamLinks.clear();signing.clear();playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.length=0;updateMediaMetadata();initFilters();
  user=null;
  usernameSetup.close();

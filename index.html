@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.14">
+<link rel="stylesheet" href="launch.css?v=14.15">
 </head>
 <body class="app">
 <header><div class="topbar">
@@ -56,6 +56,7 @@
     <label class="reelFileButton">Phone camera<input id="camera" aria-label="Phone camera" type="file" accept="video/*" capture="environment"></label>
    </div>
    <p id="captureStatus" role="status"></p>
+   <output id="captureCountdown" aria-live="assertive" hidden></output>
    <dialog id="deviceAccess" class="deviceAccess" aria-labelledby="deviceAccessTitle">
     <div class="deviceAccessHead"><h2 id="deviceAccessTitle">Device access</h2><button id="closeAccess" type="button" aria-label="Close device access">Close</button></div>
     <dl>
@@ -73,9 +74,12 @@
     <button type="button" data-ratio="landscape" aria-pressed="false">16:9</button>
    </div>
    <div class="captureControl">
-    <label class="reelFileButton galleryAction">Gallery<input id="pick" aria-label="Upload from gallery" type="file" accept="video/*"></label>
+    <label class="reelFileButton galleryAction"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#gallery"></use></svg>Gallery<input id="pick" aria-label="Upload from gallery" type="file" accept="video/*"></label>
     <button id="recordReel" type="button" aria-label="Start recording" disabled>Record</button>
-    <label class="micChoice"><input id="useMic" type="checkbox" checked> Mic</label>
+    <div class="captureSide">
+     <button id="recordTimer" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#timer"></use></svg>Timer</button>
+     <label class="micChoice"><input id="useMic" type="checkbox" checked> Mic</label>
+    </div>
    </div>
   </div>
  </div>
@@ -91,10 +95,10 @@
    <output id="trimLength"></output>
   </div>
   <div id="editTools" class="editorTools" role="group" aria-label="Editing tools">
-   <button type="button" data-tool="trim" aria-pressed="true">Trim</button>
-   <button type="button" data-tool="sound" aria-pressed="false">Sound</button>
-   <button type="button" data-tool="frame" aria-pressed="false">Frame</button>
-   <button type="button" data-tool="colour" aria-pressed="false">Colour</button>
+   <button type="button" data-tool="trim" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#trim"></use></svg>Trim</button>
+   <button type="button" data-tool="sound" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#music"></use></svg>Sound</button>
+   <button type="button" data-tool="frame" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#frame"></use></svg>Frame</button>
+   <button type="button" data-tool="colour" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#spark"></use></svg>Colour</button>
   </div>
   <section data-panel="trim" class="editPanel" aria-label="Trim clip">
    <div class="trimRow">
@@ -159,8 +163,8 @@
  <div id="reelDone" class="editPanel" hidden><button id="createAnother" type="button" class="primary">Create another reel</button></div>
 </form>
 </section>
-<section id="circle" hidden><h1 id="circleHeading">Chats</h1>
-<div class="row"><button id="signCircle">Account</button><button id="socialProfile">Your profile</button></div>
+<section id="circle" hidden><div class="circleHeader"><h1 id="circleHeading">Chats</h1>
+<div class="row"><button id="signCircle">Account</button><button id="socialProfile">Your profile</button></div></div>
 
 <div class="box" id="join" hidden><button id="joinBtn" class="primary" type="button">Set up Chats on this device</button><p>Chats use your VYBE username. Your message key is saved in this browser.</p></div>
 <div id="socialPanel" hidden><div class="box" id="statusPanel"><div id="stories"></div><p id="emptyStatus" hidden>Use the status icon on a reel to share it with connections for 24 hours.</p>
@@ -173,8 +177,8 @@
 </dialog>
 </div>
 <div class="box" id="friendsPanel">
-<div class="chatListHead"><h2>Messages</h2><button id="newContact" class="primary" type="button">New chat</button></div>
-<label class="chatSearch"><span>Find a conversation</span><input id="chatSearch" type="search" placeholder="Search chats" autocomplete="off"></label>
+<div class="chatListHead"><div id="chatFilters" role="group" aria-label="Filter conversations"><button type="button" data-chat-filter="friend" aria-pressed="true">Messages</button><button type="button" data-chat-filter="requests" aria-pressed="false">Requests <span id="requestCount" hidden></span></button></div><button id="newContact" class="primary" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#plus"></use></svg>New chat</button></div>
+<label class="chatSearch"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#search"></use></svg><input id="chatSearch" type="search" aria-label="Search Chats" placeholder="Search chats" autocomplete="off"></label>
 <div id="contacts"></div><p id="chatEmpty" hidden>Start a conversation with New chat.</p>
 <dialog id="phoneContact" class="socialDialog" aria-labelledby="phoneContactTitle">
 <div class="dialogHead"><h2 id="phoneContactTitle">New chat</h2><button id="closePhoneContact" type="button">Close</button></div>
@@ -183,17 +187,16 @@
  <input id="contactPhone" type="tel" autocomplete="off" placeholder="+91 98765 43210" required>
  <div class="row"><button type="button" id="pickContact" hidden>Choose contact</button><button id="invitePhone" class="primary" type="submit">Send chat request</button></div>
 </form>
-<button type="button" id="shareInvite" hidden>Share VYBE invite</button>
 <p id="contactStatus" role="status"></p>
 <label class="findByPhone"><input type="checkbox" id="discoverablePhone" disabled> Let other VYBE users find my verified number</label>
 </dialog>
-<details class="inviteOptions"><summary>Add a connection</summary>
+<details class="inviteOptions"><summary>Use an existing invite code</summary>
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><div class="row"><button id="inviteBtn">Send request</button><button id="showCode">My code</button><button id="rotateCode">Replace code</button></div><input id="code" readonly hidden aria-label="My invite code">
 </details></div>
-<div class="box" id="thread" hidden><div class="chatThreadHead"><button id="backToChats" type="button">Back</button><h2 id="who"></h2></div><div id="history" role="log" aria-label="Chat messages"></div><div class="chatComposer"><textarea id="draft" maxlength="1800" rows="1" aria-label="Message" placeholder="Message"></textarea><button id="sendMsg" class="primary" type="button">Send</button></div></div><small id="deviceHint"></small></div></section>
+<div class="box" id="thread" hidden><div class="chatThreadHead"><button id="backToChats" type="button" aria-label="Back to chats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#back"></use></svg></button><span id="threadAvatar" class="chatAvatar" aria-hidden="true"></span><h2 id="who"></h2></div><div id="history" role="log" aria-label="Chat messages"></div><div class="chatComposer"><textarea id="draft" maxlength="1800" rows="1" aria-label="Message" placeholder="Message"></textarea><button id="sendMsg" class="primary" type="button" aria-label="Send message"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#send"></use></svg></button></div></div><small id="deviceHint"></small></div></section>
 <section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.14"></script>
+<script type="module" src="app.js?v=14.15"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

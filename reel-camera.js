@@ -15,6 +15,8 @@ export function mountReelCamera({onRecorded}) {
   const flip = get('flipCamera');
   const clock = get('recordClock');
   const controls = get('captureStatus');
+  const timer = get('recordTimer');
+  const countdown = get('captureCountdown');
   const guide = get('cameraGuide');
   const ratios = get('captureRatios');
   const fallback = get('cameraFallback');
@@ -46,6 +48,7 @@ export function mountReelCamera({onRecorded}) {
   let generation = 0;
   let facing = 'user';
   let tick;
+  let countdownTick;
   let frameRatio = 9/16;
   function drawGuide() {
     if (stage.dataset.ratio==='portrait' || !view.videoWidth || !view.videoHeight || !view.clientWidth || !view.clientHeight) {
@@ -69,6 +72,7 @@ export function mountReelCamera({onRecorded}) {
     toggle.setAttribute('aria-label', active ? 'Stop recording' : 'Start recording');
     toggle.textContent = active ? 'Stop' : 'Record';
     flip.disabled = active;
+    timer.disabled = active;
     mic.disabled = pick.disabled = nativeCamera.disabled = active;
     for (const button of ratios.querySelectorAll('button')) button.disabled=active;
   }
@@ -76,6 +80,7 @@ export function mountReelCamera({onRecorded}) {
   function close() {
     generation++;
     clearInterval(tick);
+    cancelCountdown();
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     recorder = null;
     for (const track of stream?.getTracks() ?? []) track.stop();
@@ -84,8 +89,8 @@ export function mountReelCamera({onRecorded}) {
     guide.hidden = true;
     if(access.open)access.close();
     fallback.hidden = false;
-    toggle.disabled = flip.disabled = true;
     recordingState(false);
+    toggle.disabled = flip.disabled = true;
   }
 
   async function open(force=false) {
@@ -220,10 +225,40 @@ export function mountReelCamera({onRecorded}) {
     }, 200);
   }
 
+  function cancelCountdown(){
+    clearInterval(countdownTick);
+    countdownTick=undefined;
+    countdown.hidden=true;
+    if(!recorder || recorder.state==='inactive')recordingState(false);
+  }
+
+  function recordAction(){
+    if(countdownTick){cancelCountdown();return;}
+    if(!stream)return;
+    if(timer.getAttribute('aria-pressed')!=='true'||recorder?.state==='recording'){
+      record();
+      return;
+    }
+    let remaining=3;
+    countdown.value=String(remaining);
+    countdown.hidden=false;
+    recordingState(true);
+    stage.classList.remove('isRecording');
+    toggle.setAttribute('aria-label','Cancel countdown');
+    toggle.textContent='Cancel';
+    countdownTick=setInterval(()=>{
+      remaining--;
+      if(remaining){countdown.value=String(remaining);return;}
+      cancelCountdown();
+      record();
+    },1000);
+  }
+
   get('openCamera').onclick=()=>void showAccess();
   get('closeAccess').onclick=()=>access.close();
   get('allowCamera').onclick=()=>void open(true);
-  toggle.onclick = record;
+  timer.onclick=()=>timer.setAttribute('aria-pressed',String(timer.getAttribute('aria-pressed')!=='true'));
+  toggle.onclick = recordAction;
   flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; void open(); };
   mic.onchange = () => {
     mic.defaultChecked=mic.checked;
