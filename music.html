@@ -4,10 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101517">
+<meta name="theme-color" content="#f6f5fa">
 <title>VYBE Music</title>
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.15">
+<link rel="stylesheet" href="launch.css?v=15.0">
 <link rel="stylesheet" href="lyrics.css?v=14.13">
 </head>
 <body class="music">
@@ -25,17 +25,18 @@ onclick="openAccount()">Account</button>
 <nav class="musicTools" aria-label="Music sections">
 <button data-music-tab="home" onclick="showTab('home')">Home</button>
 <button data-music-tab="search" onclick="showTab('search')">Search</button>
-<button data-music-tab="mix" onclick="showTab('mix')">AI Mix</button>
+<button data-music-tab="mix" onclick="showTab('mix')">Assistant</button>
 <button data-music-tab="library" onclick="showTab('library')">Library</button>
 </nav><main>
 <section id="home">
-<div class="hero">
-<div class="record" aria-hidden="true"></div>
-<h1>Music</h1>
-<button type="button" class="musicSearchLauncher" onclick="focusMusicSearch()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#search"></use></svg>Search songs or artists</button>
+<div class="hero musicHome">
+<div class="musicHomeArt" id="homeArt" aria-hidden="true"></div>
+<div class="musicHomeLead"><h1>Discover music</h1>
 <button id="startListening" class="primary" onclick="playSong(0)">Play featured</button>
 <button id="signInForMusic" class="primary" onclick="openAuth('signin')" hidden>Sign in to listen</button>
 </div>
+</div>
+<button type="button" class="musicSearchLauncher" onclick="focusMusicSearch()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#search"></use></svg>Search songs or artists</button>
 <div class="chips" aria-label="Browse by mood">
 <button onclick="filterMood('Chill')">Chill</button>
 <button onclick="filterMood('Energy')">Energy</button>
@@ -92,14 +93,22 @@ oninput="renderSearch()">
 </section>
 
 <section id="mix" class="hidden">
-<div class="aiPanel">
- <h1>AI Mix</h1>
- <label for="mixPrompt">What are you in the mood for?</label>
+<div class="aiPanel assistantPanel">
+ <h1>VYBE Assistant</h1>
+ <div id="assistantModes" role="group" aria-label="Assistant mode">
+  <button type="button" data-mode="music" aria-pressed="true">Find music</button>
+  <button type="button" data-mode="help" aria-pressed="false">App help</button>
+ </div>
+ <div id="assistantMessages" role="log" aria-label="Assistant conversation"></div>
+ <div class="chips" id="mixPrompts" aria-label="Suggestions"></div>
  <form id="mixForm">
-  <input id="mixPrompt" maxlength="220" required placeholder="Try music for a rainy drive">
-  <button id="mixSubmit" class="primary" type="submit">Build my mix</button>
+  <label class="srOnly" id="assistantPromptLabel" for="mixPrompt">How are you feeling?</label>
+  <div class="assistantInput">
+   <input id="mixPrompt" maxlength="220" required autocomplete="off" placeholder="Tell me what you feel like hearing">
+   <button id="mixSubmit" class="primary" type="submit">Send</button>
+  </div>
+  <label id="assistantOnline"><input type="checkbox" id="mixOnline"> Send this mood message to OpenAI for a suggestion</label>
  </form>
- <div class="chips" id="mixPrompts"><button type="button">Long drive</button><button type="button">Gym energy</button><button type="button">Late-night focus</button></div>
  <p role="status" id="mixSource"></p>
 </div>
 <button id="playMix" class="primary" type="button" hidden>Play this mix</button>
@@ -134,7 +143,7 @@ onclick="openNowPlaying()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="tr
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#discover"></use></svg>Discover</button>
 <button onclick="showTab('library',this)">
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#library"></use></svg>Library</button>
-<button onclick="showTab('mix',this)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>AI Mix</button>
+<button onclick="showTab('mix',this)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>Assistant</button>
 </nav>
 
 <div id="nowPlaying" class="nowplaying hidden">
@@ -231,6 +240,7 @@ type="submit">Sign In</button>
 <button type="button" class="primary" id="otpVerify">Verify number</button>
 <p id="phoneMsg" role="status"></p></details>
 <p id="authMessage"></p>
+<small class="buildVersion">VYBE 15.0</small>
 <div style="text-align:center">
 <button class="authlink" id="authSwitch"
 onclick="switchAuth()">Create an account</button>
@@ -252,6 +262,6 @@ onclick="switchAuth()">Create an account</button>
 <script src="catalogue.js"></script>
 <audio id="audio" preload="none"></audio>
 
-<script src="music.js?v=14.15"></script>
+<script src="music.js?v=15.0"></script>
 </body>
 </html>

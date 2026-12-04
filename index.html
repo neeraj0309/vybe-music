@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101517">
+<meta name="theme-color" content="#f6f5fa">
 <title>VYBE | Watch & Listen</title>
 
 <script src="catalogue.js"></script>
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest?v=15.0">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="premium.css?v=14">
-<link rel="stylesheet" href="launch.css?v=14.15">
+<link rel="stylesheet" href="launch.css?v=15.0">
 </head>
 <body class="app">
 <header><div class="topbar">
 <div class="brand"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#wave"></use></svg>VYBE</div>
 <div class="row"><button id="peopleTop" aria-label="Find people" title="Find people"></button><button id="activityTop" aria-label="Activity" title="Activity"></button><button id="profileTop" aria-label="Your profile" title="Your profile"></button><button id="account" aria-label="Account" title="Account"></button></div>
 </div></header>
-<nav aria-label="Explore VYBE"><button data-tab="music"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#music"></use></svg>Music</button><button data-tab="feed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#reels"></use></svg>Reels</button><button data-tab="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#create"></use></svg>Create</button><button data-tab="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#status"></use></svg>Status</button><button data-tab="circle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#chat"></use></svg>Chats</button><button data-tab="mix"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>AI Mix</button></nav>
+<nav aria-label="Explore VYBE"><button data-tab="music"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#music"></use></svg>Music</button><button data-tab="feed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#reels"></use></svg>Reels</button><button data-tab="create"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#create"></use></svg>Create</button><button data-tab="circle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#chat"></use></svg>Chats</button><button data-tab="mix"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./ui-icons.svg?v=14.4#spark"></use></svg>Assistant</button></nav>
 <main>
 <p id="notice" role="status"></p>
 <section id="watch" hidden>
@@ -98,6 +98,7 @@
    <button type="button" data-tool="trim" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#trim"></use></svg>Trim</button>
    <button type="button" data-tool="sound" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#music"></use></svg>Sound</button>
    <button type="button" data-tool="frame" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#frame"></use></svg>Frame</button>
+   <button type="button" data-tool="text" aria-pressed="false"><span aria-hidden="true">Aa</span>Text</button>
    <button type="button" data-tool="colour" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#spark"></use></svg>Colour</button>
   </div>
   <section data-panel="trim" class="editPanel" aria-label="Trim clip">
@@ -133,6 +134,15 @@
    <label for="frameX">Horizontal position</label><input id="frameX" type="range" min="0" max="100" value="50">
    <label for="frameY">Vertical position</label><input id="frameY" type="range" min="0" max="100" value="50">
   </section>
+  <section data-panel="text" class="editPanel" aria-label="On-video caption" hidden>
+   <label for="reelOverlayText">Text shown on the reel</label>
+   <textarea id="reelOverlayText" rows="2" maxlength="180" placeholder="Add your caption"></textarea>
+   <label><input id="reelOverlayOn" type="checkbox"> Show the caption on the video</label>
+   <div class="trimRow">
+    <div><label for="reelOverlayStart">From (seconds)</label><input id="reelOverlayStart" type="number" min="0" value="0" step=".01"></div>
+    <div><label for="reelOverlayEnd">To (seconds)</label><input id="reelOverlayEnd" type="number" min=".5" value="3" step=".01"></div>
+   </div>
+  </section>
   <section data-panel="colour" class="editPanel" aria-label="Colour" hidden>
    <div id="reelStyles" class="reelFilters" role="group" aria-label="Reel filter">
     <button type="button" data-style="natural" aria-pressed="true">Original</button>
@@ -164,7 +174,7 @@
 </form>
 </section>
 <section id="circle" hidden><div class="circleHeader"><h1 id="circleHeading">Chats</h1>
-<div class="row"><button id="signCircle">Account</button><button id="socialProfile">Your profile</button></div></div>
+<div class="row"><button id="openStatus" type="button">Status</button><button id="signCircle">Account</button><button id="socialProfile">Profile</button></div></div>
 
 <div class="box" id="join" hidden><button id="joinBtn" class="primary" type="button">Set up Chats on this device</button><p>Chats use your VYBE username. Your message key is saved in this browser.</p></div>
 <div id="socialPanel" hidden><div class="box" id="statusPanel"><div id="stories"></div><p id="emptyStatus" hidden>Use the status icon on a reel to share it with connections for 24 hours.</p>
@@ -194,9 +204,9 @@
 <label for="inviteCode">Friend’s invite code</label><input id="inviteCode"><div class="row"><button id="inviteBtn">Send request</button><button id="showCode">My code</button><button id="rotateCode">Replace code</button></div><input id="code" readonly hidden aria-label="My invite code">
 </details></div>
 <div class="box" id="thread" hidden><div class="chatThreadHead"><button id="backToChats" type="button" aria-label="Back to chats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#back"></use></svg></button><span id="threadAvatar" class="chatAvatar" aria-hidden="true"></span><h2 id="who"></h2></div><div id="history" role="log" aria-label="Chat messages"></div><div class="chatComposer"><textarea id="draft" maxlength="1800" rows="1" aria-label="Message" placeholder="Message"></textarea><button id="sendMsg" class="primary" type="button" aria-label="Send message"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui-icons.svg?v=14.15#send"></use></svg></button></div></div><small id="deviceHint"></small></div></section>
-<section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1"></iframe></section>
+<section id="music"><iframe id="player" title="VYBE music and account" src="./music.html?embedded=1&amp;v=15.0"></iframe></section>
 </main>
-<script type="module" src="app.js?v=14.15"></script>
+<script type="module" src="app.js?v=15.0"></script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.warn);</script>
 </body>
 </html>

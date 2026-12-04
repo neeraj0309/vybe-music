@@ -1,9 +1,9 @@
 import {icon,setIcon} from './icons.js?v=14.4';
 import {mountSocial} from './social.js?v=14.4';
 import {mountReelCamera} from './reel-camera.js?v=14.15';
-import {applyFrame,mountReelEditor} from './reel-edit.js?v=14.11';
+import {applyFrame,mountReelEditor,renderReelCaption} from './reel-edit.js?v=15.0';
 import {recordMetric} from './metrics.js?v=14';
-import {mountCircle} from './circle.js?v=14.15';
+import {mountCircle} from './circle.js?v=15.0';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 const db=createClient('https://tatpzzyzegquynfgaxoc.supabase.co','sb_publishable_yKjsocVguLbup2MuMJAasA_zey6hS-O');
 const bucket=db.storage.from('vybe-media');
@@ -82,7 +82,7 @@ function stopClips(){
  for(const video of document.querySelectorAll('main video'))video.pause();
 }
 function stopTunes(){
- try{$('player').contentDocument?.querySelector('audio')?.pause()}catch{}
+ try{$('player').contentWindow?.pauseMusic?.()}catch{}
 }
 function bindSound(video,url,{soundStart=0,videoStart=0}={}){
  const previous=attached.get(video);
@@ -122,21 +122,26 @@ function wire(video){
 }
 window.addEventListener('message',event=>{
  const player=$('player');
- if(event.source!==player.contentWindow||event.origin!==location.origin||event.data?.type!=='vybe-lyrics-view')return;
- document.body.classList.toggle('fullLyrics',event.data.open===true&&!$('music').hidden);
+ if(event.source!==player.contentWindow||event.origin!==location.origin)return;
+ if(event.data?.type==='vybe-lyrics-view'){
+  document.body.classList.toggle('fullLyrics',event.data.open===true&&!$('music').hidden);
+ }else if(event.data?.type==='vybe-assistant-open'&&tab==='mix'&&['circle','create','feed'].includes(event.data.target)){
+  switchTab(event.data.target);
+ }
 });
 function switchTab(next){
  if(next==='create'&&tab==='create')return;
  if(next==='create')beforeCreate=tab;
  closeStatusViewer();
  circle.close();const socialMode=['circle','status'].includes(next);$('circle').hidden=!socialMode;document.body.classList.toggle('statusMode',next==='status');$('circleHeading').textContent=next==='status'?'Status':'Chats';if(socialMode)circle.open();
- stopClips();if(!['music','search','library','discover','mix'].includes(next))stopTunes();
+ stopClips();if(['feed','hot','create'].includes(next))stopTunes();
  request++;tab=next;note('');
  if(next!=='feed')selectedReel=null;
  const reelMode=next==='feed'||next==='hot';
  $('watch').hidden=!reelMode;
  document.body.classList.toggle('reelMode',reelMode);
- document.querySelector('meta[name="theme-color"]').content=reelMode?'#121718':'#101517';
+ document.querySelector('meta[name="theme-color"]').content=reelMode?'#171322':'#f6f5fa';
+ $('openStatus').textContent=next==='status'?'Back to Chats':'Status';
  if(!reelMode)clearCards();
  document.body.classList.toggle('createMode',next==='create');
  if(next!=='create'){reelCamera.close();reelEditor.pause()}
@@ -163,6 +168,7 @@ $('account').onclick=()=>{
 };
 $('feedSignIn').onclick=()=>$('account').click();
 $('createFromFeed').onclick=()=>switchTab('create');
+$('openStatus').onclick=()=>switchTab(tab==='status'?'circle':'status');
 $('exitCapture').onclick=()=>switchTab(beforeCreate);
 $('reelCamera').addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('deviceAccess').open)switchTab(beforeCreate)});
 function clearCards(){
@@ -490,6 +496,8 @@ function card(item){
   const frame=document.createElement('div');frame.className='reelFrame';
   frame.append(video);stage.append(frame);el.append(stage);
   applyFrame(frame,video,item.edit_state,item.reel_style);
+  const draw=()=>renderReelCaption(frame,video,item.edit_state,item.caption,start);
+  for(const event of ['loadedmetadata','timeupdate','seeked'])video.addEventListener(event,draw);
  }else el.append(video);
  el.append(meta,actions,playback,errorMessage,burst,progress);
  return el;
@@ -519,7 +527,7 @@ function showFeed(target){
  }
 }
 async function reelMedia(ids){
- for(const name of ['vybe_reel_media_v1410','vybe_reel_media_v147']){
+ for(const name of ['vybe_reel_media_v150','vybe_reel_media_v1410','vybe_reel_media_v147']){
   const response=await db.rpc(name,{p_clips:ids});
   if(response.error?.code!=='PGRST202')return response;
  }
@@ -678,7 +686,7 @@ $('profileTop').onclick=async()=>{
 $("peopleTop").onclick=()=>social.discover();$("activityTop").onclick=()=>social.activity();
 const statusViewer=$('statusViewer'),statusVideo=$('statusVideo'),statusMessage=$('statusViewerMessage');
 const statusFrame=$('statusFrame'),statusPlay=$('statusPlay');
-let statusRequest=0,statusStart=0,statusEnd=0;
+let statusRequest=0,statusStart=0,statusEnd=0,statusItem=null;
 setIcon($('closeStatusViewer'),'close','Close status');
 wire(statusVideo);
 statusPlay.onclick=()=>{if(statusVideo.paused)statusVideo.play().catch(()=>{});else statusVideo.pause()};
@@ -687,6 +695,8 @@ statusVideo.addEventListener('pause',()=>{statusPlay.textContent='Play'});
 function resetStatusVideo(){
  statusRequest++;
  statusStart=statusEnd=0;
+ statusItem=null;
+ statusFrame.querySelector('.videoCaption')?.remove();
  statusVideo.pause();
  bindSound(statusVideo,null);
  statusVideo.removeAttribute('src');
@@ -706,6 +716,7 @@ statusViewer.addEventListener('cancel',event=>{event.preventDefault();closeStatu
 statusVideo.addEventListener('loadedmetadata',()=>{if(statusStart)statusVideo.currentTime=statusStart});
 statusVideo.addEventListener('timeupdate',()=>{
  if(statusEnd>statusStart&&statusVideo.currentTime>=statusEnd)statusVideo.currentTime=statusStart;
+ renderReelCaption(statusFrame,statusVideo,statusItem?.edit_state,statusItem?.caption,statusStart);
 });
 statusVideo.addEventListener('ended',()=>{
  if(!statusViewer.open||tab!=='status')return;
@@ -735,8 +746,10 @@ async function watchStatus(reel,label){
   if(!urls.get(item.video))throw Error('This status is unavailable.');
   if(current!==statusRequest||tab!=='status'||!statusViewer.open)return;
   stopClips();
+  stopTunes();
   statusStart=Number(item.trim_start)||0;
   statusEnd=Number(item.trim_end)||0;
+  statusItem=item;
   statusVideo.dataset.style=item.reel_style||'natural';
   statusVideo.src=urls.get(item.video);
   applyFrame(statusFrame,statusVideo,item.edit_state,item.reel_style);
@@ -766,4 +779,5 @@ db.auth.onAuthStateChange((event,session)=>{
  if(event==='SIGNED_OUT'&&['circle','status'].includes(tab))note('Sign in to open Circle.');
  if(tab==='feed'||tab==='hot')setTimeout(loadFeed,0);
 });
-switchTab('music');
+const requestedView=new URLSearchParams(location.search).get('view');
+switchTab(['circle','create','feed'].includes(requestedView)?requestedView:'music');

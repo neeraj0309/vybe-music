@@ -704,3 +704,161 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .musicQueue li > button { background: transparent; min-width: 40px; border: 0; }
 .musicQueue .queuedSong { display: grid; text-align: left; overflow-wrap: anywhere; }
 .musicQueue small, .queueNext { color: var(--muted); }
+
+/* Music assistance and app help */
+.assistantPanel {
+  max-width: 620px; margin-inline: auto; padding: clamp(13px,4vw,23px);
+  border-color: #42625e; background: radial-gradient(ellipse at 100% 0,#284943 0,transparent 60%),#18272a;
+}
+.assistantPanel h1 { font-size: clamp(25px,6vw,36px); letter-spacing: -.045em; }
+#assistantModes { display: flex; gap: 7px; margin-bottom: 14px; }
+#assistantModes button { background: transparent; border-radius: 100px; }
+#assistantModes button[aria-pressed="true"] { color: #152e29; background: var(--aqua); border-color: transparent; }
+#assistantMessages {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+  padding: 4px 1px 10px; max-height: min(38dvh,285px); overflow-y: auto; overscroll-behavior: contain;
+}
+.assistantMessage {
+  max-width: min(94%,430px); padding: 10px 13px; border-radius: 14px 14px 14px 4px;
+  background: #263b42; overflow-wrap: anywhere;
+}
+.assistantMessage.fromYou { align-self: flex-end; background: #31574f; border-radius: 14px 14px 4px 14px; }
+.assistantMessage p { margin: 0; line-height: 1.45; }
+.assistantMessage button { display: block; margin-top: 7px; color: var(--aqua); background: #1a282d; }
+.assistantPanel form { display: grid; gap: 8px; margin-top: 9px; }
+.assistantInput { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+.assistantInput input { width: 100%; }
+#assistantOnline { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 13px; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* VYBE 15 mobile design */
+:root {
+  color-scheme: light;
+  --bg: #f6f5fa;
+  --panel: #fff;
+  --soft: #edebf5;
+  --line: #dbd7e7;
+  --ink: #201931;
+  --muted: #554d64;
+  --accent: #5a35aa;
+  --focus: #6f42cd;
+  --aqua: #6441b2;
+  --cyan: #4d3189;
+  --pink: #a8205b;
+}
+.app:not(.reelMode) > header { background: #fbfaff; }
+.app > nav { grid-template-columns: repeat(5,minmax(0,1fr)); background: #fff; border-color: var(--line); }
+.app > nav [data-tab] { color: #544969; --tab-accent: #ece3ff; }
+.app > nav button[aria-current="page"] { color: #47258b; }
+.app > nav [data-tab="create"] .icon { color: #673db9; }
+.app .topbar button:hover { background: #ede5ff; }
+.primary, .primary:not(:disabled):hover { color: #fff; }
+input::placeholder, textarea::placeholder { color: #665b75; }
+.app.reelMode > nav { background: #1a1426; border-color: #372a47; }
+.app.reelMode > nav [data-tab] { color: #eee2fa; }
+.app.reelMode > nav button[aria-current="page"] { background: #3b2b52; color: #f1daff; }
+.app.reelMode > nav [data-tab="create"] .icon { color: #e4caff; }
+.app.reelMode #watch, #cards, #cards article { background: #171322; }
+.app.reelMode #watch .feedHeader { background: linear-gradient(#160e29d9,transparent); }
+#cards article::after { background: linear-gradient(transparent 37%,#170e29b5 90%,#170e29f5); }
+.feedModes button[aria-pressed="true"]::after { background: #d2aafb; }
+#cards .reelCreatorAvatar { background: #492763; color: #faf0ff; border-color: #eddcff72; }
+#cards .reelAudio { background: #1d132cbc; }
+#cards .reelAudio .icon { color: #dec1f9; }
+#cards .rail button:hover { background: #39274c8f; }
+#cards .rail .repostAction[aria-pressed="true"] { color: #edcaff; }
+
+#create {
+  --ink: #f7f0ff; --muted: #d9cbe9; --line: #544365; --panel: #251c32;
+  --bg: #1b1326; --soft: #352645; --accent: #b993f1; --aqua: #ead6ff; color-scheme: dark;
+}
+#create input::placeholder, #create textarea::placeholder { color: #d6c4e4; }
+#create :is(.editPanel,#reelReview) { color: var(--ink); }
+#reelCamera, #composer .editorHead { background-color: #1b1326; }
+#reelCamera .captureControl { background: linear-gradient(transparent,#1a1026f2); }
+#reelCamera #recordTimer[aria-pressed="true"] { color: #fad3ff; border-color: #dfabfa; }
+#composer #editTools { grid-template-columns: repeat(5,minmax(0,1fr)); }
+#composer #editTools button { min-height: 49px; font-size: 13px; }
+#composer #editTools button > span { font-size: 16px; line-height: 18px; }
+#composer [data-panel="text"] textarea { display: block; width: 100%; margin: 5px 0 10px; }
+#composer [data-panel="text"] input[type="number"] { width: 100%; }
+.videoCaption {
+  position: absolute; z-index: 1; top: 26%; left: 10%; right: 10%; margin-inline: auto; width: fit-content;
+  padding: 7px 11px; border-radius: 8px; background: #181022d9; color: #fff; pointer-events: none;
+  font-size: clamp(15px,5vw,23px); line-height: 1.24; font-weight: 760; text-align: center; white-space: pre-wrap;
+  overflow-wrap: anywhere; max-height: 36%; overflow: hidden;
+}
+
+#circle { --chat-surface: #fff; --chat-highlight: #502495; }
+#circle .circleHeader { align-items: flex-start; padding-block: 9px; }
+#circle .circleHeader button { border-radius: 11px; background: #fff; }
+#chatFilters button[aria-pressed="true"] { color: #452589; background: #e9e0fb; border-color: #e4d6ff; }
+#circle .chatSearch { box-shadow: 0 3px 14px #291a4210; }
+#circle .chatSearch > .icon { color: #5f3b9f; }
+#circle .chatAvatar { background: #f0defa; color: #50266d; }
+#circle .chatEntry:nth-child(3n + 2) .chatAvatar { background: #d9eee5; color: #14584a; }
+#circle .chatEntry:nth-child(3n) .chatAvatar { background: #ffead7; color: #762f20; }
+#circle .chatEntry { padding-block: 7px; }
+#circle .chatEntry:first-child { border-top: 1px solid var(--line); }
+#circle #thread { background: #fff; border-color: #dccfea; border-radius: 23px; }
+#circle .chatThreadHead { background: #fff; border-color: #ebdfef; }
+#circle #history { background: radial-gradient(ellipse at 100% 90%,#ecdff7 0,transparent 73%),#f6f3fa; }
+#circle .chatBubble.mine { background: #e6d8fc; color: #321752; }
+#circle .chatBubble.theirs { background: #fff; color: #282037; border: 1px solid #e2dce9; }
+#circle .chatComposer { border-color: #e6dcf1; }
+#circle .chatComposer textarea { background: #f6f1fb; }
+#circle .inviteOptions[open] { margin-top: 7px; }
+#circle .contactOptions[open] .contactMenu { box-shadow: 0 6px 15px #25153126; }
+
+.music > nav.musicTools { margin: 0 auto; gap: 6px; }
+.music > nav.musicTools button { border-radius: 11px; color: #54476b; }
+.music > nav.musicTools button[aria-current="page"] { background: #e9e1fa; color: #432176; }
+.music .musicHome {
+  position: relative; display: grid; align-items: end; min-height: 210px; overflow: hidden; isolation: isolate;
+  background: linear-gradient(130deg,#220e4c,#6b3ab6 63%,#c495f4); border: 0; border-radius: 22px;
+}
+.music .musicHomeLead { position: relative; z-index: 1; margin: 0; }
+.music .musicHome h1 { max-width: 8ch; color: #fff; margin: 0 0 12px; font-size: clamp(35px,10vw,56px); text-shadow: 0 2px 9px #170a35d4; }
+.music .musicHome .primary { background: #f1e9ff; color: #32165d; }
+.musicHomeArt { position: absolute; display: grid; place-items: center; z-index: -1; inset: 0 0 0 35%; color: #eac9fa; }
+.musicHomeArt img { display: block; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(90deg,transparent,#000 50%); }
+.musicHomeArt .icon { width: 68%; height: 68%; margin-left: 12%; stroke-width: .55; opacity: .64; }
+.music .musicSearchLauncher { width: 100%; margin-top: 12px; background: #fff; color: var(--ink); border-color: var(--line); }
+.music .chips button { background: #fff!important; color: #4b326e!important; border-color: #dfd1ef!important; }
+.music #featured { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(123px,31%); grid-template-columns: none; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 10px; }
+.music #featured > * { scroll-snap-align: start; }
+.music .card, .music .playlist { background: #fff; border-color: #e0d6ea; }
+.music .card .art, .music :is(.cover,.miniart,.bigart) { background: #e1d0f4; color: #4d2588; }
+.music .card:nth-child(3n+2) .art { background: #d7eae3; }
+.music .card:nth-child(3n) .art { background: #f6e4dd; }
+.music .mini { background: #fff; box-shadow: 0 -3px 15px #32184922; }
+.music #miniPlay, .music .bigcontrols .mainplay { background: #6338ad; color: #fff; }
+.music .nowplaying { background: radial-gradient(ellipse at 60% 22%,#e7d6fd 0,transparent 69%),#f9f5ff; }
+.music .bigart { box-shadow: 0 10px 35px #36275c38; }
+.music .playerbottom #showLyrics { border-color: #8b6eb7; color: #502a87; }
+.music .playbackNotice, .music .autherror { color: #97134c; }
+.music .sheet { background: #fff; }
+.music .buildVersion { display: block; margin-top: 10px; color: var(--muted); text-align: center; }
+#mixResults .track { background: #fff; }
+.music .assistantPanel { color: #211638; border-color: #d9c8ef; background: radial-gradient(ellipse at 100% 0,#ead9ff,transparent 70%),#faf6ff; }
+.assistantMessage { background: #eee7fd; color: #332450; }
+.assistantMessage.fromYou { background: #dec9f8; color: #382253; }
+.assistantMessage button { color: #4a267a; background: #fff; }
+#assistantModes button[aria-pressed="true"] { color: #fff; background: #6031aa; }
+#mixSource { color: #4d3189; }
+#assistantOnline { justify-content: flex-start; }
+#assistantOnline input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+@media(max-width:370px) {
+  #circle .circleHeader .row { flex-wrap: wrap; justify-content: flex-end; }
+  .app > nav button { font-size: 11px; }
+}
+#circle .pinnedChat { flex-shrink: 0; padding: 2px 6px; border-radius: 7px; background: #eee4fa; color: #502a85; font-size: 11px; }
+
+/* Studio keeps its dedicated editing palette. */
+.admin {
+  color-scheme: dark; --bg: #101517; --panel: #192225; --soft: #253438; --line: #3a4b51;
+  --ink: #f6faf8; --muted: #becdc9; --accent: #73f6b3; --focus: #73f6b3; --aqua: #8ee9e3;
+  --plum: #203236; --pink: #ff879f; --cyan: #83ebe3;
+}
+.admin .primary { color: #10221b; }
+.admin input::placeholder, .admin textarea::placeholder { color: #a6bbb5; }

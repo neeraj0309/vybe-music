@@ -4,6 +4,7 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  const phoneDialog=$('phoneContact');
  const filters=$('chatFilters');
  let chatFilter='friend';
+ let pinned=new Set();
  let epoch=0,uid='',peer=null,profile=null,pair=null,open=false,loading=false,threadSeq=0,lastThread='',lastContacts='',lastStatuses='';
  const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const bytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
@@ -27,7 +28,7 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  }
  function clearThread(){threadSeq++;lastThread='';peer=null;$('circle').classList.remove('chatOpen');$('thread').hidden=true;$('history').replaceChildren();$('draft').value=''}
  function close(){epoch++;open=false;lastContacts='';lastStatuses='';clearThread();uid='';pair=null;profile=null;
-  phoneDialog.close();$('contactForm').reset();$('contactStatus').textContent='';$('chatSearch').value='';chatFilter='friend';
+  phoneDialog.close();$('contactForm').reset();$('contactStatus').textContent='';$('chatSearch').value='';chatFilter='friend';pinned=new Set();
   $('contacts').replaceChildren();$('stories').replaceChildren();$('code').value='';$('code').hidden=true;$('join').hidden=true;$('socialPanel').hidden=true;}
  const action=(label,fn)=>{
   const b=document.createElement('button');b.textContent=label;
@@ -56,6 +57,9 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   const avatar=document.createElement('span');avatar.className='chatAvatar';avatar.setAttribute('aria-hidden','true');
   avatar.textContent=initials(p.alias);
   const title=document.createElement('strong');title.textContent=p.alias;person.replaceChildren(avatar,title);
+  if(pinned.has(p.id)&&message){
+   const badge=document.createElement('small');badge.className='pinnedChat';badge.textContent='Pinned';person.append(badge);
+  }
   if(!message){
    const status=document.createElement('small');status.textContent=p.state==='incoming'?'Chat request':'Request pending';person.append(status);
   }
@@ -65,6 +69,10 @@ export function mountCircle({db,member,watchStatus,notice,login}){
  async function openCircle(){
   close();open=true;const version=epoch;
   try{const session=await member();if(version!==epoch)return;uid=session.session.user.id;
+   try{
+    const saved=JSON.parse(localStorage.getItem('vybe-chat-pins:'+uid)||'[]');
+    if(Array.isArray(saved))pinned=new Set(saved.filter(id=>typeof id==='string'));
+   }catch{}
    const key=await device(uid);if(version!==epoch)return;pair=key;await refresh();
   }catch(e){if(version===epoch)notice(e.message)}
  }
@@ -75,13 +83,13 @@ export function mountCircle({db,member,watchStatus,notice,login}){
   const local=b64(await crypto.subtle.exportKey('raw',pair.publicKey));if(v!==epoch)return;
   $('deviceHint').textContent=local===profile.pub?'Messages use this browser’s device key.':'Open your original browser to read or send encrypted messages.';
   $('code').value=profile.code;
-  const contactsRevision=JSON.stringify([local===profile.pub,data.links]);
+  const contactsRevision=JSON.stringify([local===profile.pub,data.links,[...pinned]]);
   if(contactsRevision!==lastContacts){
    lastContacts=contactsRevision;
    $('contacts').replaceChildren();
    const pending=data.links.filter(p=>p.state==='incoming').length;
    $('requestCount').textContent=String(pending);$('requestCount').hidden=pending===0;
-   for(const p of data.links){
+   for(const p of [...data.links].sort((a,b)=>Number(pinned.has(b.id))-Number(pinned.has(a.id)))){
     const act=(label,op)=>action(label,async()=>{await call(op,{peer:p.id});await refresh()});
     const buttons=[];
     const more=document.createElement('details');more.className='contactOptions';
@@ -96,6 +104,11 @@ export function mountCircle({db,member,watchStatus,notice,login}){
     }):null;
     if(message)message.setAttribute('aria-label','Message '+p.alias);
     if(p.state==='incoming')buttons.push(act('Accept','accept'));
+    if(p.state==='friend')menu.append(action(pinned.has(p.id)?'Unpin chat':'Pin chat',async()=>{
+     if(pinned.has(p.id))pinned.delete(p.id);else pinned.add(p.id);
+     try{localStorage.setItem('vybe-chat-pins:'+uid,JSON.stringify([...pinned]))}catch{}
+     await refresh();
+    }));
     menu.append(act(p.state==='friend'?'Remove':'Dismiss','remove'));
     menu.append(action('Report',async()=>{const reason=prompt('Describe the issue for the pilot administrator.');if(reason){await call('report',{peer:p.id,reason});notice('Report saved for review.')}}));
     menu.append(action('Block',async()=>{if(confirm('Block this contact?')){await call('block',{peer:p.id});await refresh()}}));

@@ -42,7 +42,7 @@ let unavailable={likes:[],recent:[],playlists:Object.create(null)};
 let lyricsRequest=0, lyricsTrack=null, lyricLines=[], activeLyric=-1;
 let mixIndexes=[],mixQueue=[],mixCursor=-1,mixRequest=0;
 let queuedTracks=[];
-const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
+const mixTools=import('./mood-mix.js?v=14.16').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
 async function loadCloudCatalogue(){
  const {data,error}=await db.from('vybe_tracks').select('id,title,genre,mood,language,cover_url,audio_path,public_credit,public_licence,public_licence_url,public_source_url,vybe_artists(name),vybe_albums(title)').eq('is_published',true).order('title');
@@ -69,34 +69,128 @@ const $=id=>document.getElementById(id);
 const audio=$('audio');
 const valid=i=>Number.isInteger(i)&&i>=0&&i<songs.length;
 
+const assistantModes={
+ music:{intro:'What feels right right now? I can find a few songs for the moment.',
+  placeholder:'Tell me what you feel like hearing',
+  prompts:['Help me unwind','सुकून वाला संगीत','शांत मराठी गाणी','Music for a drive']},
+ help:{intro:'What would you like to do in VYBE?',
+  placeholder:'Ask about Music, Reels or Chats',
+  prompts:['Find lyrics','Create a reel','Start a chat','Open my library']}
+};
+const helpTopics=[
+ {pattern:/lyric|गीत के बोल|गाण्याचे बोल/i, text:'Start a song, tap the mini player, then tap View lyrics. Synced lines follow the song when timed lyrics are available.',target:'lyrics',label:'Open lyrics'},
+ {pattern:/create|record|upload|edit|बनाना|बनव/i, text:'Open Create to record a clip or pick one from Gallery. Then trim it, choose a soundtrack, and adjust the frame or colour before posting.',target:'create',label:'Open Create'},
+ {pattern:/chat|message|contact|phone|संपर्क/i, text:'In Chats, tap New chat and enter a verified VYBE number. If the member has enabled phone discovery, you can send them a chat request.',target:'circle',label:'Open Chats'},
+ {pattern:/queue|play next/i, text:'Open a song’s actions and choose Play next or Add to queue. You can rearrange songs from Queue in Now Playing.',target:'queue',label:'Open queue'},
+ {pattern:/library|playlist|liked/i, text:'Open Library to find your liked songs and playlists. Use a song’s actions to add it to a playlist.',target:'library',label:'Open Library'},
+ {pattern:/reel|video|रील/i, text:'Open Reels and swipe up to see the next video. You can like, comment, or repost a reel to your VYBE profile.',target:'feed',label:'Open Reels'},
+ {pattern:/music|song|artist|search|गाण|गान/i, text:'Use Search in Music to look up a song or artist. For a suggestion based on how you feel, switch to Find music.',target:'search',label:'Search Music'}
+];
+const moodReplies={
+ Chill:'Let’s slow things down. I picked a calmer mix for you.',
+ Energy:'Here’s a mix with more energy.',
+ Dream:'Try this softer mix for a quiet moment.',
+ Explore:'Here are a few tracks from the VYBE catalogue to try.'
+};
+let assistantMode='music';
+
+function assistantMessage(text,own=false,topic=null){
+ const log=$('assistantMessages'), item=document.createElement('div');
+ item.className=own?'assistantMessage fromYou':'assistantMessage';
+ const paragraph=document.createElement('p');paragraph.textContent=text;item.append(paragraph);
+ if(topic){
+  const link=document.createElement('button');link.type='button';link.textContent=topic.label;
+  link.onclick=()=>assistantOpen(topic.target);item.append(link);
+ }
+ log.append(item);
+ while(log.children.length>9)log.firstElementChild.remove();
+ log.scrollTop=log.scrollHeight;
+}
+
+function assistantOpen(target){
+ if(['search','library'].includes(target)){
+  if(target==='search')focusMusicSearch();else showTab('library');
+ }else if(target==='lyrics'||target==='queue'){
+  if(!started){assistantMessage('Play a song first, then open Now Playing.',false,{target:'search',label:'Find a song'});return}
+  openNowPlaying();
+  if(target==='queue')showQueue();else if($('lyricsPanel').hidden)toggleLyrics();
+ }else if(window.parent!==window){
+  window.parent.postMessage({type:'vybe-assistant-open',target},location.origin);
+ }else location.href='./?view='+target;
+}
+
+function setAssistantMode(mode){
+ assistantMode=mode;
+ const view=assistantModes[mode];
+ for(const button of $('assistantModes').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+ mixRequest++;
+ $('mixOnline').checked=false;
+ $('assistantOnline').hidden=mode!=='music';
+ $('assistantPromptLabel').textContent=mode==='music'?'How are you feeling?':'What do you need help with?';
+ $('mixPrompt').value='';$('mixPrompt').placeholder=view.placeholder;
+ $('mixPrompts').replaceChildren(...view.prompts.map(prompt=>{
+  const button=document.createElement('button');button.type='button';button.textContent=prompt;return button;
+ }));
+ $('mixSource').textContent='';
+ $('assistantMessages').replaceChildren();
+ assistantMessage(view.intro);
+ $('playMix').hidden=mode!=='music'||!mixIndexes.length;
+ $('mixResults').hidden=mode!=='music';
+}
+
+$('assistantModes').onclick=event=>{
+ const button=event.target.closest('[data-mode]');
+ if(button&&button.dataset.mode!==assistantMode)setAssistantMode(button.dataset.mode);
+};
 $('mixPrompts').onclick=event=>{
  const button=event.target.closest('button');
  if(button){$('mixPrompt').value=button.textContent;$('mixForm').requestSubmit()}
 };
 $('playMix').onclick=()=>{mixQueue=mixIndexes.slice();mixCursor=-1;playSong(mixQueue[0],true)};
+async function classifyOnline(prompt){
+ let timer;
+ try{
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4500)});
+  const result=await Promise.race([db.functions.invoke('vybe-ai-mix',{body:{prompt}}),timeout]);
+  const mood=result?.data?.mood;
+  return !result?.error&&Object.hasOwn(moodReplies,mood)?mood:null;
+ }catch{return null}
+ finally{clearTimeout(timer)}
+}
 $('mixForm').onsubmit=async event=>{
  event.preventDefault();
- const prompt=$('mixPrompt').value.trim(),request=++mixRequest;
+ const prompt=$('mixPrompt').value.trim();
  if(!prompt)return;
- $('mixSource').textContent='Building your mix…';
+ const request=++mixRequest;
+ assistantMessage(prompt,true);
+ $('mixPrompt').value='';
+ if(assistantMode==='help'){
+  const topic=helpTopics.find(item=>item.pattern.test(prompt));
+  assistantMessage(topic?.text||'I can help with lyrics, the song queue, creating reels, or starting a chat. Pick a topic below.',false,topic);
+  return;
+ }
+ const useOnline=$('mixOnline').checked;
+ $('mixOnline').checked=false;
+ mixIndexes=[];
+ $('mixResults').replaceChildren();$('playMix').hidden=true;
+ if(!songs.length){
+  assistantMessage(user?'The music catalogue is still loading or has no tracks yet. Try again once songs are visible.':'Sign in to play a mix from the VYBE catalogue.');
+  return;
+ }
+ $('mixSource').textContent='Finding songs…';
  const tools=await mixTools;
  if(request!==mixRequest)return;
- if(!tools){$('mixSource').textContent='Mix is temporarily unavailable. Reload and try again.';return}
- let mood=tools.localMood(prompt),online=false;
- if(db&&user){
-  try{
-   const result=await db.functions.invoke('vybe-ai-mix',{body:{prompt}});
-   if(!result.error&&['Chill','Energy','Dream','Explore'].includes(result.data?.mood)){
-    mood=result.data.mood;online=true;
-   }
-  }catch{}
- }
+ if(!tools){$('mixSource').textContent='Music suggestions are unavailable. Reopen VYBE and try again.';return}
+ const cloudMood=useOnline&&db&&user?await classifyOnline(prompt):null;
  if(request!==mixRequest)return;
+ const mood=cloudMood||tools.localMood(prompt);
  mixIndexes=tools.moodMix(songs,prompt,mood);
- $('mixSource').textContent=mixIndexes.length?(online?'AI mix':'On-device mix')+' · '+mood+' · '+mixIndexes.length+' tracks':'Your catalogue has no tracks yet.';
+ assistantMessage(moodReplies[mood]);
+ $('mixSource').textContent=(cloudMood?'Online AI mix':'On-device mix')+' · '+mixIndexes.length+' tracks';
  $('mixResults').innerHTML=mixIndexes.map(i=>trackRow(songs[i],i)).join('');
  $('playMix').hidden=!mixIndexes.length;
 };
+setAssistantMode('music');
 
 function safeRead(key,fallback){
  try{
@@ -389,10 +483,11 @@ function togglePlay(){
   if(playback)playback.wanted=true;
   playbackFeedback('');
   void audio.play().catch(()=>playSong(current,Boolean(mixQueue.length)));
- }else{
-  if(playback)playback.wanted=false;
-  audio.pause();
- }
+ }else pauseMusic();
+}
+function pauseMusic(){
+ if(playback)playback.wanted=false;
+ audio.pause();
 }
 function updateButton(){
  for(const id of ['miniPlay','fullPlay','lyricsPlay'])updateMusicIcon(id,audio.paused?'play':'pause',audio.paused?'Play':'Pause');
@@ -595,6 +690,7 @@ function renderRecent(){
 }
 
 function render(){
+ $('homeArt').innerHTML=trackArtwork(songs[0]);
  $('startListening').hidden=!songs.length;
  $('signInForMusic').hidden=Boolean(user)||Boolean(songs.length);
  $('miniPlayer').hidden=!songs.length;
@@ -1102,7 +1198,7 @@ async function deactivateUser(){
    check();
   });
  }
- mixRequest++;mixIndexes=[];mixQueue=[];mixCursor=-1;queuedTracks=[];$('mixResults').replaceChildren();$('playMix').hidden=true;$('mixSource').textContent='';
+ mixRequest++;mixIndexes=[];mixQueue=[];mixCursor=-1;queuedTracks=[];$('mixResults').replaceChildren();setAssistantMode('music');
  playback=null;planned=null;streamEpoch++;streamLinks.clear();signing.clear();playbackFeedback('');audio.pause();audio.removeAttribute('src');audio.load();started=false;current=0;songs.length=0;updateMediaMetadata();initFilters();
  user=null;
  usernameSetup.close();
@@ -1130,6 +1226,7 @@ function openAccount(){
  <button class="primary" onclick="retryCloudSave()">
  Sync library</button>
  <p><button class="pill" onclick="signOut()">Sign out</button></p>
+ <small>VYBE 15.0</small>
  </div>`);
 }
 

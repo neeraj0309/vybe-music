@@ -22,6 +22,18 @@ export function applyFrame(frame, video, edit, style) {
   video.style.filter = `${filters[style] || filters.natural} brightness(${edit.light / 100}) saturate(${edit.colour / 100})`;
 }
 
+export function renderReelCaption(frame,video,edit,caption,offset=0){
+  let text=frame.querySelector('.videoCaption');
+  const time=video.currentTime-offset;
+  const visible=caption&&Number.isFinite(edit?.text_start)&&time>=edit.text_start&&time<edit.text_end;
+  if(!visible){if(text)text.hidden=true;return;}
+  if(!text){
+    text=document.createElement('span');text.className='videoCaption';text.setAttribute('aria-hidden','true');frame.append(text);
+  }
+  if(text.textContent!==caption)text.textContent=caption;
+  text.hidden=false;
+}
+
 export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previewSong}) {
   const get = id => document.getElementById(id);
   const form = get('composer'), video = get('preview');
@@ -29,6 +41,9 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
   const play = get('playTrim'), audioFile = get('track'), cue = get('soundStart');
   const search = get('soundSearch'), results = get('soundResults'), searchStatus = get('soundSearchStatus');
   const sample = new Audio();
+  const overlayText=get('reelOverlayText'), overlayOn=get('reelOverlayOn');
+  const overlayStart=get('reelOverlayStart'), overlayEnd=get('reelOverlayEnd');
+  const caption=get('caption');
   sample.preload = 'metadata';
   let file, videoUrl, audioUrl, selectedSound, page = 'capture', duration = 0, stopAt = 0;
   let ratio = 'portrait', style = 'natural';
@@ -40,7 +55,8 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
   const trim = () => ({start: Number(start.value), end: Number(end.value)});
   const edit = () => ({
     ratio, zoom: Number(get('frameZoom').value), x: Number(get('frameX').value), y: Number(get('frameY').value),
-    light: Number(get('toneLight').value), colour: Number(get('toneColour').value), sound_start: Number(cue.value)
+    light: Number(get('toneLight').value), colour: Number(get('toneColour').value), sound_start: Number(cue.value),
+    ...(overlayOn.checked?{text_start:Number(overlayStart.value),text_end:Number(overlayEnd.value)}:{})
   });
   let song, soundRequest = 0, searchRequest = 0, searchTimer, loadingSound = false;
 
@@ -221,8 +237,19 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
     get('trimEndLabel').value = clock(window.end);
     get('trimLength').value = clock(window.end - window.start);
     get('reviewReel').disabled = window.end - window.start < .499;
+    const length=Math.floor((window.end-window.start)*100)/100;
+    overlayStart.max=String(Math.max(0,length-.5));
+    overlayEnd.max=String(Math.max(.5,length));
+    if(length>=.5 && Number(overlayEnd.value)>length)overlayEnd.value=String(length);
+    if(Number(overlayStart.value)>Number(overlayStart.max))overlayStart.value=overlayStart.max;
     updateExcerpt();
+    paintCaption();
   }
+  function paintCaption(){renderReelCaption(video.parentElement,video,edit(),caption.value.trim(),trim().start)}
+  overlayText.oninput=()=>{caption.value=overlayText.value;paintCaption()};
+  caption.oninput=()=>{overlayText.value=caption.value;paintCaption()};
+  for(const control of [overlayOn,overlayStart,overlayEnd])control.oninput=paintCaption;
+  video.addEventListener('seeked',paintCaption);
   function selectVideo(chosen, recorded = 0) {
     if (!chosen) return;
     if (chosen.size > 25*1024*1024) {
@@ -232,6 +259,8 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
     camera.close();
     pause();
     clearVideo();
+    overlayStart.value='0';
+    overlayEnd.value='3';
     duration = recorded;
     file = chosen;
     videoUrl = URL.createObjectURL(file);
@@ -288,6 +317,7 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
   video.addEventListener('timeupdate', () => {
     if (video.currentTime >= Number(end.value)) video.pause();
     playhead.value = String(video.currentTime);
+    paintCaption();
   });
   for (const id of ['pick','camera']) get(id).onchange = event => {
     selectVideo(event.target.files[0]);
@@ -306,6 +336,12 @@ export function mountReelEditor({camera, bindSound, stopTunes, findSongs, previe
     }
     if (loadingSound || selectedSound && !Number.isFinite(sample.duration)) {
       get('cameraStatus').textContent = 'Wait for the soundtrack, or choose another audio file.';
+      return;
+    }
+    if(overlayOn.checked&&(!caption.value.trim()||!overlayStart.value||!overlayEnd.value||
+      Number(overlayEnd.value)-Number(overlayStart.value)<.499||
+      Number(overlayEnd.value)>trim().end-trim().start+.00001)){
+      get('cameraStatus').textContent='Enter the text and choose a caption duration of at least half a second within the clip.';
       return;
     }
     pause();
