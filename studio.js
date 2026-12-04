@@ -174,7 +174,7 @@ lyricsForm.onsubmit=event=>{event.preventDefault();void writeLyrics(false)};
 $('lyricsRemove').onclick=()=>{if(confirm('Remove lyrics for this track?'))void writeLyrics(true)};
 
 $('search').oninput=()=>{selected=new Set([...selected].filter(id=>catalogue.some(t=>t.id===id)));draw()};$('selectall').onchange=()=>{for(const t of visible()){if($('selectall').checked)selected.add(t.id);else selected.delete(t.id)}draw()};
-let managing=false;function action(fn){return run(async()=>{if(!admin||busy||managing)return;const rows=catalogue.filter(t=>selected.has(t.id));if(!rows.length)throw Error('Select tracks first.');managing=true;msg('Processing '+rows.length+' tracks…');for(const id of ['publish','unpublish','verify','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=true;try{await fn(rows)}finally{managing=false;for(const id of ['publish','unpublish','verify','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=false;await list()}})}
+let managing=false;function action(fn){return run(async()=>{if(!admin||busy||managing)return;const rows=catalogue.filter(t=>selected.has(t.id));if(!rows.length)throw Error('Select tracks first.');managing=true;msg('Processing '+rows.length+' tracks…');for(const id of ['publish','unpublish','verify','importOfficialLyrics','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=true;try{await fn(rows)}finally{managing=false;for(const id of ['publish','unpublish','verify','importOfficialLyrics','importEmbeddedLyrics','refresh','save','saveDraft','logout'])$(id).disabled=false;await list()}})}
 $('publish').onclick=action(async rows=>{const ready=rows.filter(t=>t.audio_path&&t.vybe_music_rights.some(eligible));const skipped=rows.filter(t=>!ready.includes(t));if(!ready.length)throw Error('0 published; '+skipped.length+' skipped: missing verified current worldwide commercial streaming rights or audio.');if(!confirm('Publish '+ready.length+' tracks; skip '+skipped.length+'?'))return;check(await db.from('vybe_tracks').update({is_published:true}).in('id',ready.map(t=>t.id)));ready.forEach(t=>selected.delete(t.id));msg(ready.length+' publishing flags updated; '+skipped.length+' skipped (rights or audio). Listener access remains subject to database checks.')});
 $('unpublish').onclick=action(async rows=>{check(await db.from('vybe_tracks').update({is_published:false}).in('id',rows.map(t=>t.id)));msg('Selected tracks unpublished. Previously issued playback URLs may remain valid until expiry.')});
 $('verify').onclick=action(async rows=>{if(rows.some(t=>t.is_published||t.vybe_music_rights.length!==1))throw Error('Verify only private drafts with exactly one reviewed rights record.');if(!confirm('I have reviewed actual ownership or written licence evidence for EVERY selected track and confirm the recorded rights, territory and dates are accurate.'))return;check(await db.from('vybe_music_rights').update({verified:true}).in('id',rows.map(t=>t.vybe_music_rights[0].id)));msg('Selected rights records marked verified by administrator. This does not publish tracks.')});
@@ -184,6 +184,43 @@ async function saveMissingLyrics(id,lyrics){
  ).select('track_id'));
  return Boolean(data?.length);
 }
+$('importOfficialLyrics').onclick=action(async rows=>{
+ if(!confirm('Import permitted lyrics from the official artist pages for the selected songs? Existing lyrics will be kept.'))return;
+ const existing=new Map(check(await db.from('vybe_track_lyrics').select('track_id,body,credit,source_url').in('track_id',rows.map(track=>track.id))).map(row=>[row.track_id,row]));
+ const importedCredit='Abhishek Chaudhary · CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/';
+ const pending=rows.filter(track=>{
+  const previous=existing.get(track.id);
+  return !previous||previous.credit===importedCredit&&!/^\[\d{1,3}:\d{2}\./.test(previous.body);
+ });
+ let saved=0,synced=0,kept=rows.length-pending.length;
+ const unavailable=[],unsupported=[];
+ for(let offset=0;offset<pending.length;offset++){
+  const group=pending.slice(offset,offset+1);
+  msg('Finding lyrics and timing for '+group[0].title+'…');
+  const {data,error}=await db.functions.invoke('vybe-source-lyrics',{body:{track_ids:group.map(track=>track.id)}});
+  if(error&&offset===0)throw Error(error.context?.status===404?'Deploy the vybe-source-lyrics function to enable artist imports.':'Artist import could not connect. Check that vybe-source-lyrics is deployed and you are signed in as an administrator.');
+  const results=new Map((data?.results||[]).map(row=>[row.track_id,row]));
+  for(const track of group){
+   const item=results.get(track.id);
+   if(item?.status==='unsupported'){unsupported.push(track.title);continue;}
+   if(item?.status!=='ready'){unavailable.push(track.title);continue;}
+   try{
+    const previous=existing.get(track.id);
+    let changed;
+    if(previous){
+     const comparable=value=>value.replace(/^\[\d{1,3}:\d{2}\.\d+\]/gm,'').replace(/\s+/g,' ').trim();
+     if(!item.synced||previous.source_url!==item.source_url||comparable(previous.body)!==comparable(item.body)){kept++;continue}
+     const updated=check(await db.from('vybe_track_lyrics').update({body:item.body}).eq('track_id',track.id).eq('body',previous.body).select('track_id'));
+     changed=Boolean(updated?.length);
+    }else changed=await saveMissingLyrics(track.id,{body:item.body,credit:item.credit,source_url:item.source_url});
+    if(changed){saved++;if(item.synced)synced++}else kept++;
+   }catch{unavailable.push(track.title);}
+  }
+ }
+ msg(saved+' tracks received lyrics, '+synced+' synced. '+kept+' existing lyrics kept.'+
+  (unsupported.length?' Artist import is unavailable for '+unsupported.join(', ')+'.':'')+
+  (unavailable.length?' Could not import '+unavailable.join(', ')+'. Try again or use Edit lyrics.':''));
+});
 $('importEmbeddedLyrics').onclick=action(async rows=>{
  if(!confirm('Confirm you have permission to display embedded lyrics for the selected songs.'))return;
  const {embeddedLyricsFromUrl}=await import('./studio-lyrics.js?v=14.12');

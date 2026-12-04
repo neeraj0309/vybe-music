@@ -39,7 +39,7 @@ function authFeedback(message,success=false){
 const songs=[];
 let unavailable={likes:[],recent:[],playlists:Object.create(null)};
 let playbackRequest=0;
-let lyricsRequest=0, lyricsTrack=null;
+let lyricsRequest=0, lyricsTrack=null, lyricLines=[], activeLyric=-1;
 let mixIndexes=[],mixQueue=[],mixRequest=0;
 const mixTools=import('./mood-mix.js?v=14').catch(()=>null);
 const metrics=import('./metrics.js?v=14').catch(()=>null);
@@ -254,10 +254,10 @@ async function playSong(i,fromMix=false){
  if(request!==playbackRequest)return;
  current=i;started=true;
  audio.src=url;
- $('progress').value=0;
+ $('lyricsProgress').value=$('progress').value=0;
  $('miniFill').style.width='0%';
- $('elapsed').textContent='0:00';
- $('duration').textContent='0:00';
+ $('lyricsElapsed').textContent=$('elapsed').textContent='0:00';
+ $('lyricsDuration').textContent=$('duration').textContent='0:00';
  syncPlayer();
  try{
   await audio.play();
@@ -286,7 +286,7 @@ function togglePlay(){
 }
 
 function updateButton(){
- for(const id of ['miniPlay','fullPlay'])updateMusicIcon(id,audio.paused?'play':'pause',audio.paused?'Play':'Pause');
+ for(const id of ['miniPlay','fullPlay','lyricsPlay'])updateMusicIcon(id,audio.paused?'play':'pause',audio.paused?'Play':'Pause');
 }
 
 function next(){
@@ -327,15 +327,16 @@ function toggleRepeat(){
 }
 
 audio.ontimeupdate=()=>{
- $('elapsed').textContent=formatTime(audio.currentTime);
+ $('lyricsElapsed').textContent=$('elapsed').textContent=formatTime(audio.currentTime);
+ if(!$('lyricsPanel').hidden)highlightLyrics();
  if(Number.isFinite(audio.duration)&&audio.duration>0){
   const p=100*audio.currentTime/audio.duration;
-  $('progress').value=p;
+  $('lyricsProgress').value=$('progress').value=p;
   $('miniFill').style.width=p+'%';
  }
 };
 audio.onloadedmetadata=()=>{
- $('duration').textContent=formatTime(audio.duration);
+ $('lyricsDuration').textContent=$('duration').textContent=formatTime(audio.duration);
 };
 audio.onplay=updateButton;
 audio.onpause=updateButton;
@@ -348,16 +349,61 @@ audio.onended=()=>{
  }else updateButton();
 };
 
+function followCurrentLyric(){
+ const line=lyricLines[activeLyric]?.node, scroll=$('lyricsScroll');
+ if(!line||$('followLyrics').getAttribute('aria-pressed')!=='true')return;
+ scroll.scrollTo({top:Math.max(0,line.offsetTop-(scroll.clientHeight-line.offsetHeight)/2),
+  behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+}
+
+function highlightLyrics(){
+ let lo=0, hi=lyricLines.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(lyricLines[mid].at<=audio.currentTime)lo=mid+1;else hi=mid;
+ }
+ const index=lo-1;
+ if(index===activeLyric)return;
+ lyricLines[activeLyric]?.node.removeAttribute('aria-current');
+ activeLyric=index;
+ lyricLines[index]?.node.setAttribute('aria-current','true');
+ followCurrentLyric();
+}
+
+function showLyricsText(text){
+ const parsed=text.split(/\r?\n/).filter(line=>line.trim()).map(line=>line.match(/^\[(\d{1,3}):(\d{2}(?:\.\d{1,3})?)\](.*)$/));
+ const body=$('lyricsText');
+ if(!parsed.length||parsed.some(row=>!row)){body.textContent=text;return;}
+ lyricLines=parsed.map(line=>({at:Number(line[1])*60+Number(line[2]),text:line[3]})).sort((a,b)=>a.at-b.at);
+ for(const line of lyricLines){
+  const p=document.createElement('p');
+  p.textContent=line.text;p.className='lyricLine';
+  line.node=p;body.append(p);
+ }
+ $('followLyrics').hidden=false;
+ highlightLyrics();
+}
+
+$('followLyrics').onclick=()=>{
+ const button=$('followLyrics'), next=button.getAttribute('aria-pressed')!=='true';
+ button.setAttribute('aria-pressed',String(next));
+ if(next)followCurrentLyric();
+};
+$('lyricsPanel').addEventListener('keydown',event=>{if(event.key==='Escape')toggleLyrics()});
+
 function toggleLyrics(){
- setLyricsOpen($('lyricsPanel').hidden);
+ const open=$('lyricsPanel').hidden;
+ setLyricsOpen(open);
+ $(open?'closeLyrics':'showLyrics').focus();
 }
 
 function setLyricsOpen(open){
  $('lyricsPanel').hidden=!open;
+ if(window.parent!==window)window.parent.postMessage({type:'vybe-lyrics-view',open},window.location.origin);
  $('bigArt').hidden=open;
  $('showLyrics').setAttribute('aria-expanded',String(open));
  if(open)void renderLyrics(started?songs[current]:null);
- else{lyricsRequest++;lyricsTrack=null;}
+ else{lyricsRequest++;lyricsTrack=null;lyricLines=[];activeLyric=-1;}
 }
 
 async function renderLyrics(track){
@@ -365,8 +411,11 @@ async function renderLyrics(track){
  if(lyricsTrack===id)return;
  lyricsTrack=id;
  const request=++lyricsRequest;
- const panel=$('lyricsPanel'), status=$('lyricsStatus'), body=$('lyricsText'), credit=$('lyricsCredit'), source=$('lyricsSource');
+ const panel=$('lyricsScroll'), status=$('lyricsStatus'), body=$('lyricsText'), credit=$('lyricsCredit'), source=$('lyricsSource');
  panel.scrollTop=0;
+ lyricLines=[];activeLyric=-1;
+ $('followLyrics').hidden=true;
+ $('lyricsSong').textContent=track?track.title+' · '+track.artist:'';
  body.textContent='';
  credit.hidden=source.hidden=true;
  source.removeAttribute('href');
@@ -378,7 +427,7 @@ async function renderLyrics(track){
   if(error)throw error;
   if(!data){status.textContent='Lyrics aren’t available for this song yet.';return}
   status.textContent='';
-  body.textContent=data.body;
+  showLyricsText(data.body);
   $('lyricsCreditText').textContent=data.credit;
   if(data.source_url?.startsWith('https://')){
    source.href=data.source_url;

@@ -581,3 +581,13 @@ input::placeholder, textarea::placeholder { color: #a6bbb5; opacity: 1; }
 .deviceAccessHead h2 { margin: 0; }
 .deviceAccess dt { font-weight: 700; }
 .deviceAccess dd { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+
+.app.fullLyrics { overflow: hidden; }
+.app.fullLyrics #player {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg);
+}

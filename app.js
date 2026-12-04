@@ -120,6 +120,11 @@ function wire(video){
   const s=attached.get(video);if(s){s.volume=video.volume;video.muted=true}
  });
 }
+window.addEventListener('message',event=>{
+ const player=$('player');
+ if(event.source!==player.contentWindow||event.origin!==location.origin||event.data?.type!=='vybe-lyrics-view')return;
+ document.body.classList.toggle('fullLyrics',event.data.open===true&&!$('music').hidden);
+});
 function switchTab(next){
  if(next==='create'&&tab==='create')return;
  if(next==='create')beforeCreate=tab;
@@ -139,6 +144,7 @@ function switchTab(next){
  if(next==='create')reelEditor.enter();
  const musicMode=['music','search','library','discover','mix'].includes(next);
  $('music').hidden=!musicMode;
+ if(!musicMode)document.body.classList.remove('fullLyrics');
  if(musicMode){const frame=$('player');const section=next==='music'?'home':next;const go=()=>frame.contentWindow.showTab?.(section);if(frame.contentWindow.showTab)go();else frame.addEventListener('load',go,{once:true});}
  for(const btn of document.querySelectorAll('nav button')){
   if(btn.dataset.tab===(musicMode&&next!=='mix'?'music':reelMode?'feed':next))btn.setAttribute('aria-current','page');
